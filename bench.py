@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Generate rate/distortion observations on a common, opaque RGB24 timeline."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import time
+
+os.chdir(Path(__file__).resolve().parent)
+os.environ.setdefault('RAYON_NUM_THREADS', '8')
+FF = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y']
+SCORE = 'metrics/target/release/gif-score'
+ENC = 'target/release/supergif'
+LOG = Path('BENCHMARKS.md')
+
+
+def run(*args, capture=False):
+    result = sp.run(list(map(str, args)), check=True, stdout=sp.PIPE if capture else None)
+    return result.stdout.decode().strip() if capture else None
+
+
+def probe(path, stream=False):
+    options = ['-show_streams'] if stream else ['-min_delay', '0', '-show_frames',
+               '-show_entries', 'frame=pts,duration,width,height']
+    obj = json.loads(run('ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                         *options, '-of', 'json', path, capture=True))
+    return obj['streams'][0] if stream else obj['frames']
+
+
+def prepare(src, root, quick):
+    ref = root/'ref.rgb'
+    stream = probe(src, True)
+    w, h = stream['width'], stream['height']
+    if quick and w > 320:
+        w, h = 320, round(160*h/w)*2
+    if not ref.exists():
+        run(*FF, '-noautorotate', '-i', src, '-an', '-vf', f'fps=20,scale={w}:{h}:flags=lanczos',
+            *(['-frames:v', 40] if quick else []), '-pix_fmt', 'rgb24', '-f', 'rawvideo', root/'tmp.rgb')
+        (root/'tmp.rgb').replace(ref)
+    n, r = divmod(ref.stat().st_size, 3*w*h)
+    assert n and not r
+    return w, h, n
+
+
+def measure(root, gif, w, h, n, strict):
+    frames = probe(gif)
+    t = 0
+    for f in frames:
+        if f['pts'] != t or f['duration'] < 2 or (w,h) != (f['width'], f['height']):
+            raise ValueError(f'{gif}: invalid geometry, delay or timestamps {f}')
+        t += f['duration']
+    if t != n*5 or (strict and any(f['duration'] != 5 for f in frames)):
+        raise ValueError(f'{gif}: got {t}cs for {n} input frames')
+    rgb = root/'decoded.rgb'
+    run(*FF, '-xerror', '-i', gif, '-vf', 'fps=20', '-pix_fmt', 'rgb24', '-f', 'rawvideo', rgb)
+    scores = run(SCORE, w, h, root/'ref.rgb', rgb, capture=True)
+    rgb.unlink()
+    d, p95, flicker, count = map(float, scores.split())
+    return dict(bytes=gif.stat().st_size, d=d*1000, p95=p95*1000,
+                flicker=flicker if count else None, static=int(count))
+
+
+def baselines(root, w, h):
+    inp = ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-framerate', 20,
+           '-i', root/'ref.rgb']
+    for k, dith in [(256,'sierra2_4a'), (128,'sierra2_4a'), (64,'sierra2_4a'),
+                    (256,'bayer'), (256,'none')]:
+        name = f'ff-{k}-{dith}'
+        graph = f'split[a][b];[a]palettegen=max_colors={k}[p];[b][p]paletteuse=dither={dith}'
+        yield name, [*FF, *inp, '-filter_complex', graph, '-loop', 0]
+        yield name.replace('ff-', 'lossy80-'), ['gifsicle', '-O3', '--lossy=80',
+                                                 root/(name+'.gif'), '-o']
+    if shutil.which('gifski'):
+        run(*FF, *inp, '-compression_level', 1, root/'f%06d.png')
+        for q in [90, 75, 50, 100]:
+            yield f'gifski-{q}', ['gifski', '-q', '-r', '20', '-W', w, '-H', h,
+                                  '-Q', q, *sorted(root.glob('f*.png')), '-o']
+        for f in root.glob('f*.png'):
+            f.unlink()
+
+
+def log(line):
+    print(line, flush=True)
+    with LOG.open('a') as f:
+        f.write(line+'\n')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--samples', type=Path, default='/samples' if Path('/samples').is_dir() else 'samples')
+    ap.add_argument('--quick', action='store_true', help='first 40 frames, at most 320 pixels wide')
+    ap.add_argument('--baseline', action='store_true')
+    ap.add_argument('--name', help='experiment name, one path component')
+    ap.add_argument('--note', default='')
+    ap.add_argument('--only', help='restrict to a single clip by stem')
+    ap.add_argument('--args', default='', help='extra encoder arguments, e.g. --args="--quality 90"')
+    args = ap.parse_args()
+    if not args.baseline and (not args.name or Path(args.name).name != args.name):
+        ap.error('provide --baseline or --name NAME')
+    sources = sorted(s for s in args.samples.rglob('*') if s.is_file()
+                     and s.suffix.lower()[1:] in
+                     'mkv mp4 avi mov webm y4m mpg mpeg m4v wmv ts m2ts flv ogv 3gp gif'.split()
+                     and (not args.only or s.stem == args.only))
+    if not sources:
+        ap.error('no clips found, run ./samples.sh')
+    run('cargo', 'build', '--release', '--locked', '--manifest-path', 'metrics/Cargo.toml')
+    if not args.baseline:
+        run('cargo', 'build', '--release', '--locked')
+    rev = run('git', 'rev-parse', '--short', 'HEAD', capture=True)
+    if run('git', 'status', '--porcelain', '--', '.', ':!BENCHMARKS.md', capture=True):
+        rev += '*'
+    mode = 'quick' if args.quick else 'full'
+    for src in sources:
+        digest = hashlib.file_digest(src.open('rb'), 'sha256').hexdigest()[:12]
+        root = Path('work')/mode/(src.stem+'-'+digest)
+        root.mkdir(exist_ok=True, parents=True)
+        w,h,n = prepare(src, root, args.quick)
+        if args.baseline:
+            jobs = baselines(root, w, h)
+        else:
+            jobs = [(args.name, [ENC, w, h, 20, root/'ref.rgb', *args.args.split()])]
+        basefile = root/'ff-256-sierra2_4a.json'
+        log(f'\n### {mode} · {src.name} ({digest}) · {w}×{h}, {n} frames · {rev}\n')
+        if args.note or args.args:
+            log(f'{args.note} {args.args}\n')
+        log('| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |')
+        log('|:--|--:|--:|--:|--:|--:|--:|--:|')
+        for name, cmd in jobs:
+            out = root/(name+'.gif')
+            start = time.perf_counter()
+            run(*cmd, out)
+            elapsed = time.perf_counter()-start
+            result = measure(root,out,w,h,n,not args.baseline)
+            result.update(name=name, revision=rev, seconds=elapsed, args=args.args, command=list(map(str,cmd)))
+            (root/(name+'.json')).write_text(json.dumps(result,indent=2))
+            base = json.loads(basefile.read_text())
+            size, d, f = result['bytes'], result['d'], result['flicker']
+            flick = '—' if f is None else f'{f:.4f}'
+            log(f"| {name} | {size/1000:.2f} | {100*(size/base['bytes']-1):+.2f}% | {d:.5f} | "
+                f"{d-base['d']:+.5f} | {result['p95']:.5f} | {flick} | {elapsed:.3f} |")
+
+
+if __name__ == '__main__':
+    main()
