@@ -152,14 +152,29 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     const MAX_STEPS: usize = 48;
     // Each row holds the minimum cost to the next 48 possible boundaries.
     // Only the final shortest path is sequential. Rows share no dictionary.
-    type Row = [(u16, u8); MAX_STEPS];
-    let mut edges = vec![[(u16::MAX, 0); MAX_STEPS]; n];
+    // At block boundaries also price long edges across low-entropy
+    // spans. No extra work once an ordinary dictionary has filled.
+    const LONG: usize = 15;
+    type Row = [(u16, u8); MAX_STEPS + LONG];
+    let mut edges = vec![[(u16::MAX, 0); MAX_STEPS + LONG]; n];
+    let length = |k: usize| {
+        if k < MAX_STEPS {
+            k + 1
+        } else {
+            (2 + k - MAX_STEPS) * MAX_STEPS
+        }
+    };
     let simulate = |offset: usize, rows: &mut [Row]| {
         let mut dict = Dictionary::new(0);
         for (k, row) in rows.iter_mut().enumerate() {
             let i = k + offset;
+            let count = if i.is_multiple_of(MAX_STEPS) {
+                MAX_STEPS + LONG
+            } else {
+                MAX_STEPS
+            };
             for (mask, pixels) in variants.iter().enumerate() {
-                let span = i * STEP..len.min((i + MAX_STEPS) * STEP);
+                let span = i * STEP..len.min((i + length(count - 1)) * STEP);
                 if variants[..mask]
                     .iter()
                     .any(|v| v[span.clone()] == pixels[span.clone()])
@@ -168,8 +183,11 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
                 }
                 dict.reset(pixels[i * STEP]);
                 let mut pos = i * STEP + 1;
-                'edge: for (delta, edge) in row.iter_mut().take(n - i).enumerate() {
-                    let end = ((i + 1 + delta) * STEP).min(len);
+                'edge: for (delta, edge) in row.iter_mut().take(count).enumerate() {
+                    if pos >= len && delta != 0 {
+                        break;
+                    }
+                    let end = ((i + length(delta)) * STEP).min(len);
                     for &x in &pixels[pos..end] {
                         let full = dict.next == 4096;
                         if !dict.extend(x, 4096) && full {
@@ -205,7 +223,7 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
             if bits == u16::MAX {
                 break;
             }
-            let j = i + k + 1;
+            let j = (i + length(k)).min(n);
             let total = cost[i] + bits as usize;
             if total < cost[j] {
                 cost[j] = total;

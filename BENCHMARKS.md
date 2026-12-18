@@ -4235,3 +4235,83 @@ Full verification of i40 lossless run extension
 i36 through i39 preserved all eight development GIFs byte for byte. i36 avoids work on duplicate frames and retains their exact delay. Comparing i36 to i37 in alternating order (two runs each), parallel global and local encodes reduced train from 2.3012 to 1.2028 s and edit from 1.3225 to 0.7354 s. Sharing exact Lloyd assignments (i38) reduced five paired mean times summed across train, elephant, orbit, wiki and sunset from 2.516 to 2.398 s, including a 15% speedup on wiki. Rejected i39 because reusing the winning dictionary allocation gave no reliable wall-time win (2.389 vs 2.429 s in the same five-clip test). i40 extended a run through matching, unchanged pixels as another mask option. It saved 733 bytes on the short clips and 13,503 bytes on the full set. Every full output decoded to the same RGB as i35.
 
 i40 gave 9,213.73 KB / 0.55616 DSSIM ×1000 / 0.85835 flicker on the development set. FFmpeg gave 11,163.72 KB / 0.73485, lossy80 gave 10,256.62 / 0.86841 and gifski Q100 gave 10,446.26 / 0.92554.
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 1029.31 | +1.26% | 0.31623 | -0.35325 | 0.48629 | 1.0075 | 1.231 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 1046.80 | -32.90% | 0.64378 | -0.07360 | 0.67947 | 0.8221 | 0.956 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 1739.25 | -11.05% | 0.90585 | -0.10379 | 0.95586 | 1.1975 | 1.010 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 73.91 | -59.98% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.194 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 686.12 | -30.91% | 0.42085 | +0.04029 | 0.50345 | 0.8720 | 1.055 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 943.76 | -23.35% | 0.42318 | +0.09574 | 0.57872 | 1.2963 | 1.054 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 3638.83 | -12.42% | 1.10226 | -0.71253 | 1.43505 | 1.5148 | 1.735 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · dec289c
+
+Concurrent run, up to 4 clips at once.
+
+Double the resolution of adaptive CLEAR placement while preserving its 12288 pixel horizon
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i41 | 43.82 | -35.57% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.254 |
