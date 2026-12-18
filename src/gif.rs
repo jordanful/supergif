@@ -116,14 +116,8 @@ impl Dictionary {
     }
 }
 
-fn write_segment(
-    bits: &mut Bits,
-    dict: &mut Dictionary,
-    pixels: &[u8],
-    limit: u16,
-    terminator: u16,
-) {
-    dict.reset(pixels[0]);
+fn write_segment(bits: &mut Bits, pixels: &[u8], limit: u16, terminator: u16) {
+    let mut dict = Dictionary::new(pixels[0]);
     for &x in &pixels[1..] {
         let (prefix, width, full) = (dict.prefix, dict.width(), dict.next == limit);
         if !dict.extend(x, limit) {
@@ -140,7 +134,7 @@ fn write_segment(
 
 fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
     let mut bits = Bits::start();
-    write_segment(&mut bits, &mut Dictionary::new(0), pixels, limit, 257);
+    write_segment(&mut bits, pixels, limit, 257);
     bits.finish()
 }
 
@@ -230,12 +224,10 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
         end = start;
     }
     let mut bits = Bits::start();
-    let mut dict = Dictionary::new(0);
     for (start, end, mask) in segments.into_iter().rev() {
         let pixels = variants[mask];
         write_segment(
             &mut bits,
-            &mut dict,
             &pixels[start..end],
             4096,
             if end == pixels.len() { 257 } else { 256 },
@@ -397,8 +389,23 @@ impl Gif {
                     hybrid[start..pos].copy_from_slice(&opaque[start..pos]);
                 }
             }
+            // Within a constant-color run, repaint held pixels only if
+            // the run already includes at least one mandatory update.
+            let mut runs = rect.clone();
+            let mut start = 0;
+            while start < runs.len() {
+                let mut end = start + 1;
+                let x = opaque[start];
+                while end < runs.len() && opaque[end] == x {
+                    end += 1;
+                }
+                if end > start + 1 && rect[start..end].contains(&x) {
+                    runs[start..end].fill(x);
+                }
+                start = end;
+            }
             let mut variants = vec![rect.as_slice()];
-            for alt in [&hybrid, &opaque] {
+            for alt in [&hybrid, &opaque, &runs] {
                 if variants.contains(&alt.as_slice()) {
                     continue;
                 }
