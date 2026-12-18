@@ -46,6 +46,6 @@ We estimated total file size savings at matched image quality using five-second 
 | FFmpeg | 30.7% |
 | FFmpeg + gifsicle `--lossy=80` | 32.2% |
 
-Open [REPORT.html](REPORT.html) locally after cloning to compare more GIFs side by side.
+[Explore the interactive benchmark report](https://jordanful.github.io/supergif/) to compare more GIFs side by side.
 
 [Technical guide](GUIDE.md) · [Reproduce the benchmarks](GUIDE.md#reproduce-the-benchmarks) · [Raw measurements](RESULTS.csv) · [Footage and credits](CORPUS.md)

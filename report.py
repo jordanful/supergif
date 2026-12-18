@@ -18,7 +18,7 @@ ap.add_argument('--output', type=Path, default='REPORT.html')
 ap.add_argument('--samples', type=Path, default=Path('samples'))
 ap.add_argument('--csv', type=Path, default=Path('RESULTS.csv'))
 ap.add_argument('--bundle-examples', action='store_true',
-                help='copy the edit, orbit and wiki comparison pairs beside the report')
+                help='copy the edit, orbit, sunset and wiki comparison pairs beside the report')
 ap.add_argument('--bd-csv', type=Path, help='BD-rate results, defaults to BD_RATE.csv beside the report')
 args = ap.parse_args()
 if args.bd_csv is None:
@@ -38,7 +38,8 @@ def gif_asset(root, clip, result):
     gif = root / (method + '.gif')
     if not gif.is_file() or gif.stat().st_size != result['bytes']:
         return None
-    if clip in ('edit', 'wiki', 'orbit') and method in (args.prefix + '2.5', 'gifski-100'):
+    featured_rate = '2' if clip == 'sunset' else '2.5'
+    if clip in ('edit', 'wiki', 'orbit', 'sunset') and method in (args.prefix + featured_rate, 'gifski-100'):
         bundled = args.output.parent / 'examples' / root.name / gif.name
         if args.bundle_examples:
             bundled.parent.mkdir(parents=True, exist_ok=True)
@@ -442,9 +443,11 @@ const extra=clips.flatMap(([,points,assets])=>Object.entries(assets)
   .filter(([,a])=>!a[1]).map(([key,a])=>[points[key][0],a[0]])).sort((a,b)=>a[0]-b[0]);
 if(extra.length && clips.some(entry=>available(entry).length)){
   populate();
-  const probe=new Image();
-  probe.onload=()=>{local=true;populate()};
-  probe.src=extra[0][1];
+  if(!location.hostname.endsWith('.github.io')){
+    const probe=new Image();
+    probe.onload=()=>{local=true;populate()};
+    probe.src=extra[0][1];
+  }
 }else{
   local=true;populate();
 }

@@ -32,7 +32,7 @@ The encoder reads the entire clip and buffers its output. The video front end al
 
 Open [REPORT.html](REPORT.html) and choose a clip and two encoder settings. Click either GIF to see it at its native size. **Restart both** reloads the pair together. Browser decoding can introduce small playback offsets. Each preview uses the original measured file and shows its own size, DSSIM and flicker.
 
-The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording. Keep this directory, [CORPUS.md](CORPUS.md) and [BD_RATE.csv](BD_RATE.csv) beside the HTML when sharing the examples and CSV download. The chart and BD-rate tables work without these assets. With the full local benchmark cache, all 660 GIFs are selectable. Regenerate the six bundled files with `python3 report.py --bundle-examples` after a new sweep.
+The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording, plus Supergif rate 2 and gifski Q100 for the sunset. Keep this directory, [CORPUS.md](CORPUS.md) and [BD_RATE.csv](BD_RATE.csv) beside the HTML when sharing the examples and CSV download. The chart and BD-rate tables work without these assets. With the full local benchmark cache, all 660 GIFs are selectable. Regenerate the eight bundled files with `python3 report.py --bundle-examples` after a new sweep.
 
 ## BD-rate at matched DSSIM
 

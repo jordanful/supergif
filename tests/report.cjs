@@ -20,7 +20,7 @@ async function verify(browser, dir, full) {
   const clip = p.locator('#clip');
   const methods = p.locator('figure select');
   const imgs = p.locator('#pair img');
-  assert.equal(await p.locator('#clip option').count(), full ? 11 : 3);
+  assert.equal(await p.locator('#clip option').count(), full ? 11 : 4);
   assert.equal(await methods.first().locator('option').count(), full ? 60 : 2);
   assert.equal(await methods.first().inputValue(), 'review-r2.5');
   assert.equal(await methods.last().inputValue(), 'gifski-100');
