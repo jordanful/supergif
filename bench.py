@@ -57,7 +57,7 @@ def measure(root, gif, w, h, n, strict):
         t += f['duration']
     if t != n*5 or (strict and any(f['duration'] != 5 for f in frames)):
         raise ValueError(f'{gif}: got {t}cs for {n} input frames')
-    rgb = root/'decoded.rgb'
+    rgb = gif.with_suffix('.decoded.rgb')
     run(*FF, '-xerror', '-i', gif, '-vf', 'fps=20', '-pix_fmt', 'rgb24', '-f', 'rawvideo', rgb)
     scores = run(SCORE, w, h, root/'ref.rgb', rgb, capture=True)
     rgb.unlink()
@@ -155,7 +155,8 @@ def main():
             run(*cmd, out)
             elapsed = time.perf_counter()-start
             result = measure(root,out,w,h,n,not args.baseline)
-            result.update(name=name, revision=rev, seconds=elapsed, args=args.args, command=list(map(str,cmd)))
+            result.update(name=name, revision=rev, seconds=elapsed, args=args.args,
+                          command=list(map(str,cmd)), jobs=args.jobs, source=src.name, digest=digest)
             (root/(name+'.json')).write_text(json.dumps(result,indent=2))
             base = json.loads(basefile.read_text())
             size, d, f = result['bytes'], result['d'], result['flicker']
