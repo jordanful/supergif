@@ -39,7 +39,6 @@ struct Dictionary {
     table: [u32; 8192],
     pairs: Vec<u32>,
     epoch: u32,
-    width: u8,
     next: u16,
     prefix: u16,
 }
@@ -49,7 +48,6 @@ impl Dictionary {
             table: [0; 8192],
             pairs: vec![0; 65536],
             epoch: 4096,
-            width: 9,
             next: 258,
             prefix: x as u16,
         }
@@ -61,12 +59,25 @@ impl Dictionary {
             self.epoch = 4096;
         }
         self.table.fill(0);
-        self.width = 9;
+
         self.next = 258;
         self.prefix = x as u16;
     }
+    fn width(&self) -> u8 {
+        (16 - (self.next - 1).leading_zeros()) as u8
+    }
     fn after_emit(&self) -> u8 {
-        self.width + u8::from(self.next == 1 << self.width && self.width < 12)
+        (16 - self.next.leading_zeros()).min(12) as u8
+    }
+    // A fresh table has emitted next-258 phrases. Charge the pending
+    // phrase, the increments after 9, 10 and 11 bits, then CLEAR or EOI.
+    fn segment_bits(&self) -> usize {
+        let n = self.next as usize;
+        (n - 257) * 9
+            + n.saturating_sub(512)
+            + n.saturating_sub(1024)
+            + n.saturating_sub(2048)
+            + self.after_emit() as usize
     }
     // Return false when adding this symbol requires emitting the old prefix.
     #[inline]
@@ -96,7 +107,7 @@ impl Dictionary {
                 self.table[i] = (key << 12) | self.next as u32;
             }
         }
-        self.width = self.after_emit();
+
         if self.next < limit {
             self.next += 1;
         }
@@ -108,16 +119,16 @@ impl Dictionary {
 fn write_segment(bits: &mut Bits, pixels: &[u8], limit: u16, terminator: u16) {
     let mut dict = Dictionary::new(pixels[0]);
     for &x in &pixels[1..] {
-        let (prefix, width, full) = (dict.prefix, dict.width, dict.next == limit);
+        let (prefix, width, full) = (dict.prefix, dict.width(), dict.next == limit);
         if !dict.extend(x, limit) {
             bits.put(prefix, width);
             if full {
-                bits.put(256, dict.width);
+                bits.put(256, dict.after_emit());
                 dict.reset(x);
             }
         }
     }
-    bits.put(dict.prefix, dict.width);
+    bits.put(dict.prefix, dict.width());
     bits.put(terminator, dict.after_emit());
 }
 
@@ -141,22 +152,25 @@ fn adaptive(variants: &[&[u8]], best: &mut Vec<u8>) {
     let mut dict = Dictionary::new(0);
     for i in 0..n {
         for (mask, pixels) in variants.iter().enumerate() {
+            let span = i * STEP..len.min((i + 24) * STEP);
+            if variants[..mask]
+                .iter()
+                .any(|v| v[span.clone()] == pixels[span.clone()])
+            {
+                continue;
+            }
             dict.reset(pixels[i * STEP]);
-            let mut used = cost[i];
             let mut pos = i * STEP + 1;
             'edge: for j in i + 1..=n.min(i + 24) {
                 let end = (j * STEP).min(pixels.len());
                 for &x in &pixels[pos..end] {
-                    let (width, full) = (dict.width, dict.next == 4096);
-                    if !dict.extend(x, 4096) {
-                        if full {
-                            break 'edge;
-                        }
-                        used += width as usize;
+                    let full = dict.next == 4096;
+                    if !dict.extend(x, 4096) && full {
+                        break 'edge;
                     }
                 }
                 pos = end;
-                let total = used + (dict.width + dict.after_emit()) as usize;
+                let total = cost[i] + dict.segment_bits();
                 if total < cost[j] {
                     cost[j] = total;
                     from[j] = (i, mask);

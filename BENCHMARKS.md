@@ -2267,3 +2267,83 @@ Detect single-frame excursions with Oklab lookahead and bound the cost of a seco
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i28 | 45.64 | -32.89% | 0.03366 | -0.02378 | 0.04879 | 0.1245 | 0.226 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 1012.50 | -0.39% | 0.32714 | -0.34234 | 0.60077 | 1.0562 | 2.243 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 1062.83 | -31.88% | 0.63494 | -0.08244 | 0.66908 | 0.8941 | 0.919 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 1745.78 | -10.71% | 0.89688 | -0.11276 | 0.93551 | 1.2758 | 0.881 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 74.82 | -59.49% | 0.60276 | -0.29929 | 0.62013 | 0.0596 | 0.204 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 701.74 | -29.34% | 0.39960 | +0.01904 | 0.47147 | 0.9152 | 1.031 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 957.70 | -22.21% | 0.39484 | +0.06741 | 0.54278 | 1.3237 | 1.058 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 3560.84 | -14.30% | 1.30939 | -0.50540 | 1.71613 | 1.6851 | 1.781 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · d438386
+
+Concurrent run, up to 4 clips at once.
+
+Optimize transparent, short-gap and full repaint masks jointly with CLEAR boundaries
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i29 | 45.58 | -32.99% | 0.03366 | -0.02378 | 0.04879 | 0.1245 | 0.304 |
