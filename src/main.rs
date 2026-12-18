@@ -89,19 +89,32 @@ fn encode_shot(
                 + color::distance(p, pixels[if i < w { i } else { i - w }]);
             let strength = 0.98 * (1. - activity / 3.).max(0.);
             let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
-            let (mut index, d) = pal.tree.nearest(x);
+
             let old = canvas[i];
             let change = color::distance(p, prev[i]);
             let penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
-            if old != 255
-                && (prev[i] == p
-                    || color::distance(x, pal.cols[old as usize]) <= d + penalty
-                    || (change < 0.3
-                        && color::distance(p, pal.cols[old as usize])
-                            <= color::distance(p, pal.cols[index as usize]) + penalty))
-            {
-                index = old;
-            }
+            // The nearest possible squared error is zero. If even that cannot
+            // overcome the temporal penalty, the old index is the exact answer.
+            let old_err = if old == 255 {
+                f32::INFINITY
+            } else {
+                color::distance(x, pal.cols[old as usize])
+            };
+            let index = if old != 255 && (prev[i] == p || old_err <= penalty) {
+                old
+            } else {
+                let (idx, d) = pal.tree.nearest(x);
+                if old != 255
+                    && (old_err <= d + penalty
+                        || (change < 0.3
+                            && color::distance(p, pal.cols[old as usize])
+                                <= color::distance(p, pal.cols[idx as usize]) + penalty))
+                {
+                    old
+                } else {
+                    idx
+                }
+            };
             indices[i] = if index == old { 255 } else { index };
             targets[i] = rdo::Target {
                 x,
