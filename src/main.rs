@@ -87,7 +87,7 @@ fn encode_shot(
             let col = i % w;
             let activity = color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
                 + color::distance(p, pixels[if i < w { i } else { i - w }]);
-            let strength = 0.98 * (1. - activity / 6.).max(0.);
+            let strength = 0.98 * (1. - activity / 3.).max(0.);
             let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
             let (mut index, d) = pal.tree.nearest(x);
             let old = canvas[i];

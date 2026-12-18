@@ -764,3 +764,27 @@ Double CLEAR search resolution and preserve all previous segment choices
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i18 | 74.22 | -59.82% | 0.61010 | -0.29196 | 0.63148 | 0.0388 | 0.310 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 83be179
+
+Allow the CLEAR optimizer to consider the smallest repaint alternative 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i19 | 968.50 | -37.92% | 0.74449 | +0.02711 | 0.81505 | 0.8022 | 0.789 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 83be179
+
+Allow the CLEAR optimizer to consider the smallest repaint alternative 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i19 | 1733.38 | -11.35% | 0.94405 | -0.06559 | 1.00947 | 1.3102 | 0.731 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 83be179
+
+Allow the CLEAR optimizer to consider the smallest repaint alternative 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i19 | 74.13 | -59.87% | 0.61010 | -0.29196 | 0.63148 | 0.0388 | 0.316 |
