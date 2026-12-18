@@ -238,18 +238,37 @@ impl Gif {
             }
         }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
-        if skipped != 0 && skipped * 2 < rect.len() {
+        adaptive(&rect, &mut encoded);
+        if skipped != 0 {
             let mut opaque = Vec::with_capacity(rect.len());
             for y in t..b {
                 opaque.extend_from_slice(&model.canvas[y * w + l..y * w + r]);
             }
-            let flat = compress(&opaque);
-            if flat.len() < encoded.len() {
-                encoded = flat;
-                rect = opaque;
+            if skipped * 2 < rect.len() {
+                let flat = compress(&opaque);
+                if flat.len() < encoded.len() {
+                    encoded = flat;
+                }
+            }
+            let mut pos = 0;
+            while pos < rect.len() {
+                if rect[pos] != 255 {
+                    pos += 1;
+                    continue;
+                }
+                let start = pos;
+                while pos < rect.len() && rect[pos] == 255 {
+                    pos += 1;
+                }
+                if pos - start <= 3 {
+                    rect[start..pos].copy_from_slice(&opaque[start..pos]);
+                }
+            }
+            let hybrid = compress(&rect);
+            if hybrid.len() < encoded.len() {
+                encoded = hybrid;
             }
         }
-        adaptive(&rect, &mut encoded);
         for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);

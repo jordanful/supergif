@@ -568,3 +568,51 @@ Shot partition and local tables
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i13 | 876.15 | -3.55% | 0.76814 | -1.11669 | 0.95591 | 0.5142 | 0.940 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 5505daa
+
+Sweep palette capacity independently from temporal and dictionary penalties --colors 128
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i14 | 829.68 | -46.82% | 1.07367 | +0.35630 | 1.13467 | 0.8888 | 2.475 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 5505daa
+
+Sweep palette capacity independently from temporal and dictionary penalties --colors 128
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i14 | 1459.41 | -25.36% | 1.70348 | +0.69384 | 1.78230 | 1.5453 | 0.523 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 5505daa
+
+Sweep palette capacity independently from temporal and dictionary penalties --colors 128
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i14 | 64.82 | -64.91% | 1.22825 | +0.32619 | 1.27474 | 0.0557 | 0.252 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 5505daa
+
+Compare a 256-entry palette at a similar total size --rate 2.4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i14b | 733.93 | -52.96% | 1.33742 | +0.62004 | 1.49517 | 0.8449 | 0.909 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 5505daa
+
+Compare a 256-entry palette at a similar total size --rate 2.4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i14b | 1464.68 | -25.09% | 1.30548 | +0.29584 | 1.45685 | 1.2249 | 0.597 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 5505daa
+
+Compare a 256-entry palette at a similar total size --rate 2.4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i14b | 71.33 | -61.38% | 0.66458 | -0.23747 | 0.69920 | 0.0294 | 0.314 |
