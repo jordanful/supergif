@@ -88,36 +88,6 @@ impl Dictionary {
             + n.saturating_sub(2048)
             + self.after_emit() as usize
     }
-    // A zero insertion limit probes the current dictionary without
-    // changing any entries. Restore the prefix on a failed probe.
-    fn follow(&mut self, x: u8) -> bool {
-        let saved = self.prefix;
-        if self.extend(x, 0) {
-            return true;
-        }
-        self.prefix = saved;
-        false
-    }
-    fn wildcard(&mut self, delta: &[u8], opaque: &[u8]) -> Vec<u8> {
-        let mut mask = delta.to_vec();
-        self.reset(mask[0]);
-        for (x, &paint) in mask.iter_mut().zip(opaque).skip(1) {
-            if *x == 255 {
-                if self.follow(255) {
-                    continue;
-                }
-                if self.follow(paint) {
-                    *x = paint;
-                    continue;
-                }
-            }
-            let full = self.next == 4096;
-            if !self.extend(*x, 4096) && full {
-                self.reset(*x);
-            }
-        }
-        mask
-    }
     // Return false when adding this symbol requires emitting the old prefix.
     #[inline]
     fn extend(&mut self, x: u8, limit: u16) -> bool {
@@ -452,9 +422,8 @@ impl Job {
                 }
                 start = end;
             }
-            let wildcard = dict.wildcard(&rect, &opaque);
             let mut variants = vec![rect.as_slice()];
-            for alt in [&hybrid, &opaque, &runs, &wildcard] {
+            for alt in [&hybrid, &opaque, &runs] {
                 if variants.contains(&alt.as_slice()) {
                     continue;
                 }
@@ -480,7 +449,100 @@ struct Pending {
     result: mpsc::Receiver<Vec<u8>>,
 }
 
+// Reserve the highest index for transparency. GIF requires at least
+// two bits in the image data, even for a monochrome image.
+fn depth(colors: usize) -> u8 {
+    (colors + 1).next_power_of_two().ilog2().max(2) as u8
+}
+
+// A permutation of the literal alphabet preserves every phrase and reset.
+// Rebase codes after mask selection so only symbols actually emitted pay
+// for palette entries. Each nonliteral shifts by the same amount as CLEAR.
+// The old encoder stops adding entries at 4096. A narrower decoder may
+// learn extra entries after this point, but the stream never refers to them.
+fn compact(data: &[u8], local: &[u8], global: u8) -> Option<(u8, Vec<u8>, Vec<u8>)> {
+    if local.is_empty() && global == 8 {
+        return None;
+    }
+    let mut used = [false; 256];
+    let mut count = 0usize;
+    let mut codes = Vec::new();
+    let (mut pending, mut have, mut width, mut next) = (0u32, 0u8, 9u8, 258u16);
+    let mut input = data.iter();
+    loop {
+        while have < width {
+            pending |= (*input.next().unwrap() as u32) << have;
+            have += 8;
+        }
+        let code = (pending & ((1 << width) - 1)) as u16;
+        pending >>= width;
+        have -= width;
+        codes.push(code);
+        if code == 257 {
+            break;
+        }
+        if code == 256 {
+            next = 258;
+            width = 9;
+        } else {
+            if code < 255 && !used[code as usize] {
+                count += 1;
+                if count >= 128 {
+                    return None;
+                }
+                used[code as usize] = true;
+            }
+            width = (16 - next.leading_zeros()).min(12) as u8;
+            next = (next + 1).min(4096);
+        }
+    }
+    let bits = if local.is_empty() {
+        global
+    } else {
+        depth(count)
+    };
+    let clear = 1u16 << bits;
+    let mut map: [u16; 256] = std::array::from_fn(|i| i as u16);
+    let mut table = Vec::new();
+    if !local.is_empty() {
+        for (i, &present) in used.iter().enumerate() {
+            if present {
+                map[i] = (table.len() / 3) as u16;
+                table.extend_from_slice(&local[i * 3..i * 3 + 3]);
+            }
+        }
+        table.resize(3 * clear as usize, 0);
+    }
+    map[255] = clear - 1;
+    let mut out = Bits {
+        data: Vec::with_capacity(data.len()),
+        pending: 0,
+        used: 0,
+    };
+    next = clear + 2;
+    width = bits + 1;
+    for code in codes {
+        let wire = if code < 256 {
+            map[code as usize]
+        } else {
+            code - 256 + clear
+        };
+        out.put(wire, width);
+        if code == 256 {
+            next = clear + 2;
+            width = bits + 1;
+        } else {
+            width = (16 - next.leading_zeros()).min(12) as u8;
+            next = (next + 1).min(4096);
+        }
+    }
+    let result = out.finish();
+    debug_assert!(result.len() <= data.len());
+    Some((bits, table, result))
+}
+
 pub struct Gif {
+    depth: u8,
     jobs: mpsc::SyncSender<Job>,
     workers: Vec<thread::JoinHandle<()>>,
     pending: VecDeque<Pending>,
@@ -511,7 +573,9 @@ impl Gif {
                 })
             })
             .collect();
+        let depth = depth(pal.len());
         let mut gif = Self {
+            depth,
             jobs,
             workers,
             pending: VecDeque::new(),
@@ -522,11 +586,11 @@ impl Gif {
         };
         gif.word(w);
         gif.word(h);
-        gif.bytes.extend([0xf7, 0, 0]);
+        gif.bytes.extend([0xf0 | (depth - 1), 0, 0]);
         for &c in pal {
             gif.bytes.extend(c);
         }
-        gif.bytes.resize(13 + 768, 0);
+        gif.bytes.resize(13 + (3 << depth), 0);
         gif.bytes
             .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
         gif
@@ -542,19 +606,24 @@ impl Gif {
         self.local.resize(768, 0);
     }
     fn image(&mut self, area: Rect, data: &[u8], delay: usize, local: &[u8]) {
+        let remap = compact(data, local, self.depth);
+        let (bits, local, data) = match &remap {
+            Some((bits, table, stream)) => (*bits, table.as_slice(), stream.as_slice()),
+            None => (8, local, data),
+        };
         self.bytes.extend([0x21, 0xf9, 4, 5]);
         self.word(delay);
-        self.bytes.extend([255, 0, 0x2c]);
+        self.bytes.extend([((1u16 << bits) - 1) as u8, 0, 0x2c]);
         for v in [area.x, area.y, area.width, area.height] {
             self.word(v);
         }
         if !local.is_empty() {
-            self.bytes.push(0x87);
+            self.bytes.push(0x80 | (bits - 1));
             self.bytes.extend_from_slice(local);
         } else {
             self.bytes.push(0);
         }
-        self.bytes.push(8);
+        self.bytes.push(bits);
         for block in data.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);
@@ -563,7 +632,7 @@ impl Gif {
     }
     fn hold(&mut self, delay: usize) {
         self.flush();
-        // Leave the whole canvas alone. Index 255 is valid in the GCT
+        // Leave the whole canvas alone. The transparent index uses the GCT
         // even when adjacent frames use a local palette.
         let mut bits = Bits::start();
         bits.put(255, 9);

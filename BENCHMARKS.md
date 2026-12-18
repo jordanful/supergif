@@ -6633,3 +6633,89 @@ Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i59 | 37.45 | -44.94% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.086 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 930.11 | -8.50% | 0.38077 | -0.28871 | 0.62409 | 1.0430 | 1.032 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 960.22 | -38.45% | 0.69771 | -0.01967 | 0.75629 | 0.7893 | 0.785 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 1635.10 | -16.37% | 0.94065 | -0.06899 | 1.00415 | 1.2244 | 0.972 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 72.18 | -60.92% | 0.57218 | -0.32987 | 0.58964 | 0.0480 | 0.232 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 668.02 | -32.73% | 0.42105 | +0.04049 | 0.49477 | 0.8641 | 0.608 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 909.58 | -26.12% | 0.42821 | +0.10077 | 0.59525 | 1.2908 | 0.692 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 3563.95 | -14.22% | 1.08049 | -0.73430 | 1.24832 | 1.3655 | 1.310 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 9e5d051
+
+Concurrent run, up to 4 clips at once.
+
+Follow available LZW continuations through unchanged pixels using an equivalent repaint mask
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i60 | 37.45 | -44.94% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.110 |
+
+### Review · decision after iteration 60
+
+i56 through i58 preserved all eight i54 GIFs byte for byte. Five paired, alternating timings (two encodes per build on train, elephant, orbit, wiki and sunset) summed to 3.268 s before and after i56. i57 changed 3.246 s to 3.248 s. The smaller nodes and reduced clearing and allocation work remain for their lower memory costs. i58 moves the lossless pass to persistent workers with bounded outstanding rectangles and ordered results. This reduced the paired sum from 3.220 to 1.930 s. i59 charges each emission after dictionary saturation 12 bits and lets the segmented optimizer defer CLEAR. This saved 7,227 bytes without changing a decoded pixel. Rejected the extra dictionary-aware repaint mask i60 because it gained only 124 bytes and increased elapsed time.
+
+i59 totaled 8,776.73 KB / 0.56937 DSSIM ×1000 / 0.84221 flicker on the short clips. FFmpeg had 11,163.72 / 0.73485, lossy80 10,256.62 / 0.86841 and gifski Q100 10,446.26 / 0.92554.

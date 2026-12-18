@@ -173,7 +173,7 @@ mod wire {
 
     #[test]
     fn local_hold_has_no_palette_or_canvas_effect() {
-        let mut gif = Gif::new(4, 3, &[[1, 2, 3]], 1);
+        let mut gif = Gif::new(4, 3, &[[1, 2, 3]; 255], 1);
         gif.set_local(&[[4, 5, 6]]);
         let mut canvas = [0; 12];
         let start = gif.bytes.len();
@@ -214,16 +214,5 @@ mod wire {
         assert_eq!(dict.next, 4096);
         assert_eq!(expand(&bits.finish()), data);
         assert_eq!(expand(&adaptive(&[&data], usize::MAX).unwrap()), data);
-    }
-
-    #[test]
-    fn lossless_wildcard_only_repaints_the_canvas() {
-        let delta = [1, 2, 3, 1, 255, 3, 9, 255];
-        let opaque = [1, 2, 3, 1, 2, 3, 9, 8];
-        let mask = Dictionary::new(0).wildcard(&delta, &opaque);
-        assert_eq!(mask[4], 2);
-        for (i, &symbol) in mask.iter().enumerate() {
-            assert!(symbol == delta[i] || (delta[i] == 255 && symbol == opaque[i]));
-        }
     }
 }
