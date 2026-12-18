@@ -4475,3 +4475,83 @@ Bypass long-prefix hashing for transparent transitions with a dedicated successo
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i43 | 43.81 | -35.59% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.209 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 1029.31 | +1.26% | 0.31623 | -0.35325 | 0.48629 | 1.0075 | 1.096 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 1046.35 | -32.93% | 0.64378 | -0.07360 | 0.67947 | 0.8221 | 0.816 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 1739.25 | -11.05% | 0.90585 | -0.10379 | 0.95586 | 1.1975 | 0.905 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 73.91 | -59.98% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.187 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 686.10 | -30.91% | 0.42085 | +0.04029 | 0.50345 | 0.8720 | 0.882 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 943.76 | -23.35% | 0.42318 | +0.09574 | 0.57872 | 1.2963 | 0.940 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 3638.83 | -12.42% | 1.10226 | -0.71253 | 1.43505 | 1.5148 | 1.715 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · e356567
+
+Concurrent run, up to 4 clips at once.
+
+Halve literal pair cache size by using four epoch bits and a 12-bit code
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i44 | 43.81 | -35.59% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.224 |

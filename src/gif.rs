@@ -1,4 +1,4 @@
-// GIF89a image data. Keys are (prefix code, next symbol), packed in 20 bits.
+// GIF89a image data. Each transition maps (prefix code, next symbol) to a code.
 struct Bits {
     data: Vec<u8>,
     pending: u32,
@@ -36,7 +36,8 @@ impl Bits {
 }
 
 struct Dictionary {
-    table: [u32; 8192],
+    heads: [u16; 4096],
+    links: [(u8, u16); 4096],
     transparent: [u16; 4096],
     pairs: Vec<u16>,
     epoch: u16,
@@ -46,7 +47,8 @@ struct Dictionary {
 impl Dictionary {
     fn new(x: u8) -> Self {
         Self {
-            table: [0; 8192],
+            heads: [0; 4096],
+            links: [(0, 0); 4096],
             transparent: [0; 4096],
             pairs: vec![0; 65536],
             epoch: 4096,
@@ -60,7 +62,7 @@ impl Dictionary {
             self.pairs.fill(0);
             self.epoch = 4096;
         }
-        self.table.fill(0);
+        self.heads.fill(0);
         self.transparent.fill(0);
 
         self.next = 258;
@@ -107,16 +109,21 @@ impl Dictionary {
                 *link = self.next;
             }
         } else {
-            let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
-            while self.table[i] != 0 && self.table[i] >> 12 != key {
-                i = (i + 1) & 8191;
-            }
-            if self.table[i] != 0 {
-                self.prefix = (self.table[i] & 4095) as u16;
-                return true;
+            // Most long phrases have zero or one opaque successor. A
+            // code is its own list node and becomes unreachable on reset.
+            let head = &mut self.heads[self.prefix as usize];
+            let mut code = *head;
+            while code != 0 {
+                let (symbol, next) = self.links[code as usize];
+                if symbol == x {
+                    self.prefix = code;
+                    return true;
+                }
+                code = next;
             }
             if self.next < limit {
-                self.table[i] = (key << 12) | self.next as u32;
+                self.links[self.next as usize] = (x, *head);
+                *head = self.next;
             }
         }
 
