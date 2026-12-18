@@ -58,10 +58,10 @@ impl Dictionary {
         self.epoch = self.epoch.wrapping_add(4096);
         if self.epoch == 0 {
             self.pairs.fill(0);
+            self.transparent.fill(0);
             self.epoch = 4096;
         }
         self.table.fill(0);
-        self.transparent.fill(0);
 
         self.next = 258;
         self.prefix = x as u16;
@@ -99,12 +99,12 @@ impl Dictionary {
             }
         } else if x == 255 {
             let link = &mut self.transparent[self.prefix as usize];
-            if *link != 0 {
-                self.prefix = *link;
+            if *link & !4095 == self.epoch {
+                self.prefix = *link & 4095;
                 return true;
             }
             if self.next < limit {
-                *link = self.next;
+                *link = self.epoch | self.next;
             }
         } else {
             let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
@@ -128,8 +128,14 @@ impl Dictionary {
     }
 }
 
-fn write_segment(bits: &mut Bits, pixels: &[u8], limit: u16, terminator: u16) {
-    let mut dict = Dictionary::new(pixels[0]);
+fn write_segment(
+    bits: &mut Bits,
+    dict: &mut Dictionary,
+    pixels: &[u8],
+    limit: u16,
+    terminator: u16,
+) {
+    dict.reset(pixels[0]);
     for &x in &pixels[1..] {
         let (prefix, width, full) = (dict.prefix, dict.width(), dict.next == limit);
         if !dict.extend(x, limit) {
@@ -146,7 +152,7 @@ fn write_segment(bits: &mut Bits, pixels: &[u8], limit: u16, terminator: u16) {
 
 fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
     let mut bits = Bits::start();
-    write_segment(&mut bits, pixels, limit, 257);
+    write_segment(&mut bits, &mut Dictionary::new(0), pixels, limit, 257);
     bits.finish()
 }
 
@@ -178,6 +184,7 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     };
     let simulate = |offset: usize, rows: &mut [Row]| {
         let mut dict = Dictionary::new(0);
+        let mut reached = vec![0; variants.len()];
         for (k, row) in rows.iter_mut().enumerate() {
             let i = k + offset;
             let count = if i.is_multiple_of(MAX_STEPS) {
@@ -186,13 +193,16 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
                 MAX_STEPS
             };
             for (mask, pixels) in variants.iter().enumerate() {
-                let span = i * STEP..len.min((i + length(count - 1)) * STEP);
-                if variants[..mask]
-                    .iter()
-                    .any(|v| v[span.clone()] == pixels[span.clone()])
+                // Include the symbol that ended the earlier parse. Without it,
+                // a different continuation could keep that dictionary alive.
+                let start = i * STEP;
+                if let Some(other) =
+                    (0..mask).find(|&m| variants[m][start..reached[m]] == pixels[start..reached[m]])
                 {
+                    reached[mask] = reached[other];
                     continue;
                 }
+                reached[mask] = len.min((i + length(count - 1)) * STEP);
                 dict.reset(pixels[i * STEP]);
                 let mut pos = i * STEP + 1;
                 'edge: for (delta, edge) in row.iter_mut().take(count).enumerate() {
@@ -200,9 +210,10 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
                         break;
                     }
                     let end = ((i + length(delta)) * STEP).min(len);
-                    for &x in &pixels[pos..end] {
+                    for (offset, &x) in pixels[pos..end].iter().enumerate() {
                         let full = dict.next == 4096;
                         if !dict.extend(x, 4096) && full {
+                            reached[mask] = pos + offset + 1;
                             break 'edge;
                         }
                     }
@@ -254,10 +265,12 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
         end = start;
     }
     let mut bits = Bits::start();
+    let mut dict = Dictionary::new(0);
     for (start, end, mask) in segments.into_iter().rev() {
         let pixels = variants[mask];
         write_segment(
             &mut bits,
+            &mut dict,
             &pixels[start..end],
             4096,
             if end == pixels.len() { 257 } else { 256 },

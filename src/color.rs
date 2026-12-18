@@ -219,30 +219,8 @@ impl Palette {
                 break;
             }
             let (b, all) = bins.swap_remove(j);
-            let mid = b.sum.map(|x| x / b.n as f64);
-            let mut cov = [[0.; 3]; 3];
-            let centered = |p: Lab| -> [f64; 3] { std::array::from_fn(|j| p[j] as f64 - mid[j]) };
-            for &p in &all {
-                let delta = centered(p);
-                for (i, row) in cov.iter_mut().enumerate() {
-                    for j in 0..3 {
-                        row[j] += delta[i] * delta[j];
-                    }
-                }
-            }
-            let mut axis = [0.; 3];
-            axis[k] = 1.;
-            let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-            for _ in 0..3 {
-                let next = cov.map(|row| dot(row, axis));
-                let norm = dot(next, next).sqrt();
-                if norm < 1e-16 {
-                    break;
-                }
-                axis = next.map(|x| x / norm);
-            }
-            let (a, c): (Vec<_>, Vec<_>) =
-                all.into_iter().partition(|&p| dot(centered(p), axis) < 0.);
+            let mid = b.sum[k] / b.n as f64;
+            let (a, c): (Vec<_>, Vec<_>) = all.into_iter().partition(|p| (p[k] as f64) < mid);
             if a.is_empty() || c.is_empty() {
                 bins.push((b, [a, c].concat()));
                 break;

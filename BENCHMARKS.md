@@ -6217,3 +6217,99 @@ Full screen test using i54
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | wiki54 | 532.95 | -39.18% | 0.09445 | -0.01080 | 0.16489 | 0.1962 | 4.068 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 931.93 | -8.32% | 0.38800 | -0.28148 | 0.66510 | 1.0465 | 1.113 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 966.70 | -38.04% | 0.71696 | -0.00042 | 0.78078 | 0.7892 | 0.867 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 1630.95 | -16.59% | 0.95109 | -0.05855 | 1.01758 | 1.1915 | 0.950 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 73.00 | -60.48% | 0.58873 | -0.31332 | 0.60677 | 0.0464 | 0.218 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 671.01 | -32.43% | 0.42074 | +0.04018 | 0.47201 | 0.8603 | 0.911 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 909.75 | -26.11% | 0.43016 | +0.10273 | 0.59245 | 1.2758 | 0.932 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 3572.76 | -14.01% | 1.06833 | -0.74647 | 1.20105 | 1.3603 | 1.762 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 5b76ce8
+
+Concurrent run, up to 4 clips at once.
+
+Split sampled Oklab clusters along a principal axis estimated with three power iterations
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i55 | 37.07 | -45.49% | 0.03428 | -0.02317 | 0.04985 | 0.1119 | 0.169 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 5b76ce8
+
+Full screen test using i55
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| wiki55 | 564.58 | -35.58% | 0.09237 | -0.01288 | 0.17414 | 0.1768 | 4.226 |
+
+### Review · decision after iteration 55
+
+i50 shrank the edit from 4,108 to 3,454 KB between rates 0.5 and 4, compared with 4,254 to 3,980 KB on i44. The derivative and sampling changes were also active. This is a 15.9% reduction versus 6.4%, with mean DSSIM ×1000 at rate 4 rising from 0.391 to 0.500. Separate saved binaries are named in the mix and wiki notes. Section hashes are the harness checkout at test time.
+
+i51 kept the same eight measured scores and made low-color fixtures exact, including a single rare blue pixel. On full wiki, square-root sampling (i52) gave 483 KB / 0.16669 against i51 at 557 KB / 0.09299. Pinning frequent colors with extra lightness weight (i53) yielded 565 KB / 0.10288. Rejected both. Serpentine diffusion with four-neighbor activity (i54) gave 533 KB / 0.09445. Principal axes (i55) increased aggregate bytes and DSSIM for a small flicker benefit. Keep i54 as the comparison point for lossless work.
+
+i54 totaled 8,783.96 KB / 0.56937 DSSIM ×1000 / 0.84221 flicker across the eight development excerpts. FFmpeg had 11,163.72 / 0.73485, lossy80 10,256.62 / 0.86841 and gifski Q100 10,446.26 / 0.92554.
