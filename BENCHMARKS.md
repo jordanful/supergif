@@ -6,7 +6,7 @@ Apple Silicon, FFmpeg 9.1, gifsicle 1.99 (-O3 --lossy=80), gifski 1.34.0, dssim-
 
 ## BD-rate analysis after iteration 65
 
-[Interactive comparison](REPORT.html#bd-rate) · [BD-rate data](BD_RATE.csv) · [660 measurements](RESULTS.csv) · [Method and reproduction](README.md#bd-rate-at-matched-dssim)
+[Interactive comparison](REPORT.html#bd-rate) · [BD-rate data](BD_RATE.csv) · [660 measurements](RESULTS.csv) · [Method and reproduction](GUIDE.md#bd-rate-at-matched-dssim)
 
 Revision `c18c7fd` adds the dense baseline sweep. Encoder sources match the retained iteration 62 build. The 341 additional measurements cover 11 clips at four more Supergif rates (0, 6, 10, 12), 12 more FFmpeg settings, their 12 gifsicle derivatives and three more gifski qualities. The original 319 rows are unchanged. The two historical Supergif encoders are excluded from the BD-rate calculation.
 
@@ -24,7 +24,7 @@ All 44 new Supergif files passed format and timing checks. FFmpeg and Pillow dec
 
 ## Iteration 65 · post-review release
 
-[Interactive report with GIFs](REPORT.html) · [Current measurements](RESULTS.csv) · [Review follow-up](REVIEW.md) · [Reproduction](README.md)
+[Interactive report with GIFs](REPORT.html) · [Current measurements](RESULTS.csv) · [Review follow-up](REVIEW.md) · [Reproduction](GUIDE.md)
 
 The retained build `6024a26` has the same encoder sources as iteration 62 (`87f6ecc`). Pre-review is iteration 44 (`83c3747`). All eleven five-second clips are included. The chart also includes the original i20 build. Sizes are summed and mean errors are unweighted across clips. Each p95 value is the mean of the individual clip percentiles.
 
@@ -57,7 +57,7 @@ The release sweep passed GIF structure, bounds and timing checks for 66 GIFs con
 
 ## Historical comparison after iteration 45 · expanded release
 
-[Interactive curves](REPORT.html) · [Current measurements](RESULTS.csv) · [Footage and holdouts](CORPUS.md) · [Reproduction](README.md)
+[Interactive curves](REPORT.html) · [Current measurements](RESULTS.csv) · [Footage and holdouts](CORPUS.md) · [Reproduction](GUIDE.md)
 
 The retained build `83c3747` uses the encoder from i44 after dropping the slower i45 child lists. All eleven five-second clips are included. Sizes are summed and each clip has equal weight for error and flicker. Previous refers to `1f7144f` rebuilt for the same inputs. The 2.5 setting was added after the first expanded sweep. The three held-out clips were excluded from quick tuning runs. See the report for separate results and exceptions on individual clips.
 
@@ -89,7 +89,7 @@ The 20 fps moving marker was sampled in Chrome, Firefox and WebKit. On this Mac 
 
 ## Historical comparison after iteration 20 · original three clips
 
-[Interactive curves by clip and metric](REPORT.html) · [Method and reproduction](README.md)
+[Interactive curves by clip and metric](REPORT.html) · [Method and reproduction](GUIDE.md)
 
 The original corpus consisted of three five-second videos. These are total decimal KB and unweighted means of per-clip errors. Each row was measured directly.
 
