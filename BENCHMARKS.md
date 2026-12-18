@@ -816,3 +816,147 @@ Limit diffusion near moving texture and protect low activity gradients
 ### Decision after iteration 20
 
 Rejected temporal filtering (i16) to avoid attenuating motion detail for a marginal return relative to changing the rate parameter (i17b). Kept the lightness bias only on smooth material (i17). i18 and i19 preserve all three quality measurements while lowering total size. i20 trades 0.00418 mean DSSIM ×1000 for lower flicker and another 7.29 KB saved. The quick set now totals 2,768.72 KB at 0.77039 and flicker 0.69378, versus FFmpeg at 3,700.09 / 0.87636, lossy80 at 3,587.15 / 0.93026, gifski Q100 at 3,510.87 / 1.26232 and Q90 at 2,610.47 / 2.80877.
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · ae295ce
+
+Release sweep --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r1 | 7466.32 | -43.24% | 1.01480 | -0.04192 | 1.16103 | 0.7221 | 6.392 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · ae295ce
+
+Release sweep --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r1 | 34745.74 | -8.22% | 1.18056 | -0.15315 | 1.28518 | 1.3540 | 12.058 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · ae295ce
+
+Release sweep --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r1 | 224.08 | -88.53% | 0.55494 | -0.34206 | 0.58518 | 0.0000 | 2.656 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · ae295ce
+
+Release sweep --rate 0.45
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r0.45 | 8145.44 | -38.08% | 0.85741 | -0.19931 | 0.92630 | 0.8017 | 6.549 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · ae295ce
+
+Release sweep --rate 0.45
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r0.45 | 35259.34 | -6.86% | 1.13964 | -0.19407 | 1.24560 | 1.4626 | 12.633 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · ae295ce
+
+Release sweep --rate 0.45
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r0.45 | 224.74 | -88.49% | 0.54762 | -0.34938 | 0.57228 | 0.0000 | 2.898 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · ae295ce*
+
+Release sweep --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r2 | 6454.46 | -50.94% | 1.37499 | +0.31826 | 1.53308 | 0.7378 | 7.008 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · ae295ce*
+
+Release sweep --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r2 | 32750.99 | -13.49% | 1.32761 | -0.00610 | 1.43437 | 1.2427 | 12.447 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · ae295ce*
+
+Release sweep --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r2 | 223.11 | -88.58% | 0.57398 | -0.32301 | 0.62147 | 0.0000 | 2.833 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 9d21820
+
+Release sweep --rate 3
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r3 | 5699.46 | -56.68% | 1.78683 | +0.73011 | 1.95760 | 0.7557 | 6.455 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 9d21820
+
+Release sweep --rate 3
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r3 | 31063.20 | -17.94% | 1.50467 | +0.17095 | 1.67940 | 1.1768 | 11.157 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 9d21820
+
+Release sweep --rate 3
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r3 | 222.52 | -88.61% | 0.59340 | -0.30359 | 0.65398 | 0.0000 | 2.769 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 36c8212
+
+Release sweep --rate 5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r5 | 4771.35 | -63.73% | 2.67874 | +1.62201 | 3.03401 | 0.7789 | 6.340 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 36c8212
+
+Release sweep --rate 5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r5 | 28929.30 | -23.58% | 1.85074 | +0.51702 | 2.04158 | 1.1209 | 11.140 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 36c8212
+
+Release sweep --rate 5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r5 | 220.73 | -88.70% | 0.64182 | -0.25517 | 0.74008 | 0.0000 | 2.734 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 36c8212
+
+Release sweep --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r8 | 3757.08 | -71.44% | 4.46932 | +3.41260 | 4.93328 | 0.7479 | 6.264 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 36c8212
+
+Release sweep --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r8 | 26813.31 | -29.17% | 2.37706 | +1.04334 | 2.66425 | 1.0676 | 11.387 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 36c8212
+
+Release sweep --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| release-r8 | 219.16 | -88.78% | 0.70787 | -0.18912 | 0.85673 | 0.0000 | 2.753 |
