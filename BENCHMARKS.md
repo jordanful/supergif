@@ -1779,3 +1779,83 @@ Memoize exact undiffused palette queries in a tagged RGB cache
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i23 | 32.66 | -51.98% | 0.05511 | -0.00234 | 0.14592 | 0.1214 | 0.092 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 999.86 | -1.64% | 0.35115 | -0.31833 | 0.61259 | 1.0787 | 1.744 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 1069.99 | -31.42% | 0.63388 | -0.08350 | 0.66343 | 0.8790 | 0.640 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 1768.97 | -9.53% | 0.89778 | -0.11186 | 0.94127 | 1.3131 | 0.734 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 75.02 | -59.38% | 0.60376 | -0.29829 | 0.62123 | 0.0621 | 0.204 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 706.06 | -28.90% | 0.41299 | +0.03243 | 0.47844 | 0.9168 | 0.810 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 957.74 | -22.21% | 0.42416 | +0.09673 | 0.59528 | 1.3281 | 0.770 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 3637.81 | -12.44% | 1.27222 | -0.54258 | 1.69788 | 1.7627 | 1.541 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 9fec2ed
+
+Concurrent run, up to 4 clips at once.
+
+Set the price of a bit from shot quantization error instead of a fixed absolute threshold
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i24 | 43.30 | -36.33% | 0.03414 | -0.02330 | 0.04923 | 0.1195 | 0.186 |
