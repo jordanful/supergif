@@ -365,3 +365,99 @@ Expose a rate control and tune temporal and LZW costs together for balanced rate
 ### Decision after iteration 10
 
 i06 saves bytes at unchanged output. i07 and i08 extend the lower-rate frontier. i09 improved the smooth gradient but increased size and distortion on the elephant, so the global lightness weight was reverted. i10 (rate 2) reaches 2,407.86 KB / 0.97083 DSSIM ×1000 / 0.77653 flicker. Rate 1 corresponds to i08 at 2,798.07 KB / 0.76276 / 0.78870. These compare with 3,700.09 KB / 0.87636 for FFmpeg, 3,587.15 KB / 0.93026 for lossy80 and 2,610.47 KB / 2.80877 for gifski Q90. These are totals and unweighted clip means on the quick set only.
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 25bde90
+
+Full resolution operating point --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r1 | 7627.90 | -42.02% | 0.95726 | -0.09946 | 1.08414 | 0.7710 | 4.264 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 25bde90
+
+Full resolution operating point --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r1 | 35115.53 | -7.24% | 1.12502 | -0.20870 | 1.21195 | 1.8444 | 7.797 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 25bde90
+
+Full resolution operating point --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r1 | 225.88 | -88.44% | 0.63773 | -0.25926 | 0.67263 | 0.0000 | 2.629 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 25bde90
+
+Full resolution operating point --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r2 | 6704.34 | -49.04% | 1.26693 | +0.21020 | 1.41305 | 0.7830 | 4.237 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 25bde90
+
+Full resolution operating point --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r2 | 33050.52 | -12.69% | 1.24681 | -0.08691 | 1.32864 | 1.6110 | 7.824 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 25bde90
+
+Full resolution operating point --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r2 | 224.96 | -88.48% | 0.65140 | -0.24559 | 0.69799 | 0.0000 | 2.635 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 25bde90
+
+Full resolution operating point --rate 0.45
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r0.45 | 8329.10 | -36.69% | 0.82026 | -0.23646 | 0.87513 | 0.8527 | 4.390 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 25bde90
+
+Full resolution operating point --rate 0.45
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r0.45 | 35704.36 | -5.68% | 1.09448 | -0.23924 | 1.18457 | 2.1275 | 8.473 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 25bde90
+
+Full resolution operating point --rate 0.45
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r0.45 | 226.39 | -88.41% | 0.63063 | -0.26636 | 0.65992 | 0.0000 | 3.496 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 25bde90*
+
+Full resolution operating point --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r4 | 5389.90 | -59.03% | 2.00404 | +0.94732 | 2.20937 | 0.8180 | 5.203 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 25bde90*
+
+Full resolution operating point --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r4 | 30078.57 | -20.55% | 1.58878 | +0.25506 | 1.74896 | 1.4714 | 7.952 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 25bde90*
+
+Full resolution operating point --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| v10-r4 | 223.40 | -88.56% | 0.69554 | -0.20146 | 0.77151 | 0.0000 | 2.655 |
