@@ -17,17 +17,16 @@ impl Bits {
     }
 }
 
-fn lzw(pixels: &[u8], limit: u16, min: u8) -> Vec<u8> {
+fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
     let mut bits = Bits {
         data: Vec::new(),
         pending: 0,
         used: 0,
     };
     let mut table = [0u32; 8192];
-    let clear = 1u16 << min;
-    let mut width = min + 1;
-    let mut next = clear + 2;
-    bits.put(clear, width);
+    let mut width = 9;
+    let mut next = 258;
+    bits.put(256, width);
     let mut prefix = pixels[0] as u16;
     for &x in &pixels[1..] {
         let key = (prefix as u32) << 8 | x as u32;
@@ -48,9 +47,9 @@ fn lzw(pixels: &[u8], limit: u16, min: u8) -> Vec<u8> {
             table[i] = (key << 12) | next as u32;
             next += 1;
         } else {
-            bits.put(clear, width);
-            width = min + 1;
-            next = clear + 2;
+            bits.put(256, width);
+            width = 9;
+            next = 258;
             table.fill(0);
         }
         prefix = x as u16;
@@ -59,22 +58,11 @@ fn lzw(pixels: &[u8], limit: u16, min: u8) -> Vec<u8> {
     if next == 1 << width && width < 12 {
         width += 1;
     }
-    bits.put(clear + 1, width);
+    bits.put(257, width);
     if bits.used != 0 {
         bits.data.push(bits.pending as u8);
     }
     bits.data
-}
-
-fn best_lzw(rect: &[u8], min: u8) -> Vec<u8> {
-    [4096, 2047, 1023, 511]
-        .into_iter()
-        .map(|limit| lzw(rect, limit, min))
-        .min_by_key(Vec::len)
-        .unwrap()
-}
-fn wire_len(bytes: &[u8]) -> usize {
-    bytes.len() + bytes.len().div_ceil(255)
 }
 
 pub struct Gif {
@@ -117,49 +105,20 @@ impl Gif {
         }
         self.bytes.extend([0x21, 0xf9, 4, 5]); // leave in place, transparent index 255
         self.word(delay);
-        let transparent = self.bytes.len();
         self.bytes.extend([255, 0, 0x2c]);
         for v in [l, t, r - l, b - t] {
             self.word(v);
         }
-
+        self.bytes.extend([0, 8]);
         let mut rect = Vec::with_capacity((r - l) * (b - t));
         for y in t..b {
             rect.extend_from_slice(&data[y * w + l..y * w + r]);
         }
-        let mut encoded = best_lzw(&rect, 8);
-        let mut map = [0u8; 256];
-        let mut colors = vec![[0, 0, 0]];
-        for &x in &rect {
-            if x != 255 && map[x as usize] == 0 {
-                map[x as usize] = colors.len() as u8;
-                let start = 13 + 3 * x as usize;
-                colors.push(self.bytes[start..start + 3].try_into().unwrap());
-            }
-        }
-        let levels = colors.len().max(4).next_power_of_two();
-        let mut min = 8;
-        if levels < 256 {
-            let bits = levels.ilog2() as u8;
-            for v in &mut rect {
-                *v = map[*v as usize];
-            }
-            let local = best_lzw(&rect, bits);
-            if wire_len(&local) + 3 * levels < wire_len(&encoded) {
-                encoded = local;
-                min = bits;
-                self.bytes[transparent] = 0;
-                self.bytes.push(0x80 | (bits - 1));
-                colors.resize(levels, [0; 3]);
-                for c in colors {
-                    self.bytes.extend(c);
-                }
-            }
-        }
-        if min == 8 {
-            self.bytes.push(0);
-        }
-        self.bytes.push(min);
+        let encoded = [4096, 2047, 1023, 511]
+            .into_iter()
+            .map(|limit| lzw(&rect, limit))
+            .min_by_key(Vec::len)
+            .unwrap();
         for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);

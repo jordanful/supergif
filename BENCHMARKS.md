@@ -156,3 +156,31 @@ Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i04 | 77.34 | -58.12% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.312 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9ace58b
+
+Try compact local tables on sparse crops including the full palette overhead 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i05 | 1080.92 | -30.72% | 0.62346 | -0.09392 | 0.64766 | 0.9507 | 0.533 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9ace58b
+
+Try compact local tables on sparse crops including the full palette overhead 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i05 | 1814.53 | -7.20% | 0.86179 | -0.14785 | 0.89431 | 1.8039 | 0.481 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9ace58b
+
+Try compact local tables on sparse crops including the full palette overhead 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i05 | 77.34 | -58.12% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.367 |
+
+### Decision after iteration 5
+
+On the quick set i04 uses 2,972.79 KB in total with mean DSSIM ×1000 of 0.70816 and mean flicker 0.952. FFmpeg default used 3,700.09 KB / 0.87636, its lossy80 derivative 3,587.15 KB / 0.93026, gifski Q100 3,510.87 KB / 1.26232 and Q90 2,610.47 KB / 2.80877. i02 exposed a lower-rate tradeoff but still showed gradient bands. i03 removed the visible contouring. i04 saved bytes without changing decoded pixels. Rejected i05 because its local remapping paid no dividends after palette overhead on these samples.
