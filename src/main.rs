@@ -12,7 +12,12 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
     let mut indices = vec![0; w * h];
     for frame in src.chunks_exact(3 * w * h) {
         for (i, rgb) in frame.chunks_exact(3).enumerate() {
-            let index = pal.tree.nearest(lab(rgb, &lut)).0;
+            let p = lab(rgb, &lut);
+            let (index, dist) = pal.tree.nearest(p);
+            if canvas[i] != 255 && color::distance(p, pal.cols[canvas[i] as usize]) <= dist + 0.75 {
+                indices[i] = 255;
+                continue;
+            }
             indices[i] = if canvas[i] == index { 255 } else { index };
             canvas[i] = index;
         }

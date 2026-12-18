@@ -145,6 +145,7 @@ impl Bucket {
 pub struct Palette {
     pub rgb: Vec<Rgb>,
     pub tree: Tree,
+    pub cols: Vec<Lab>,
 }
 impl Palette {
     pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
@@ -204,6 +205,7 @@ impl Palette {
         Self {
             rgb,
             tree: Tree::new(&cols),
+            cols,
         }
     }
 }

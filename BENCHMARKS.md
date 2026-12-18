@@ -60,3 +60,27 @@ Apple Silicon, FFmpeg 9.1, gifsicle 1.99 (-O3 --lossy=80), gifski 1.34.0, dssim-
 | gifski-75 | 105.84 | -42.69% | 1.87574 | +0.97369 | 1.90338 | 0.4023 | 0.057 |
 | gifski-50 | 39.02 | -78.87% | 3.81285 | +2.91080 | 5.13838 | 0.1414 | 0.046 |
 | gifski-100 | 187.99 | +1.78% | 0.62573 | -0.27632 | 0.63121 | 0.7337 | 0.120 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 8b5fe6d
+
+Global Oklab palette, nearest colors, exact index deltas 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i01 | 1245.38 | -20.18% | 0.59312 | -0.12426 | 0.60739 | 1.2517 | 0.486 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 8b5fe6d
+
+Global Oklab palette, nearest colors, exact index deltas 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i01 | 1890.04 | -3.33% | 0.84263 | -0.16701 | 0.86990 | 1.7749 | 0.389 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 8b5fe6d
+
+Global Oklab palette, nearest colors, exact index deltas 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i01 | 58.69 | -68.22% | 2.44752 | +1.54547 | 2.50819 | 0.0900 | 0.245 |
