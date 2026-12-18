@@ -4119,3 +4119,119 @@ Let opaque runs extend across matching held pixels in the lossless CLEAR search
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i40 | 43.86 | -35.51% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.179 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 14078.23 | -20.71% | 0.86639 | -0.82368 | 1.24936 | 1.2364 | 10.584 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 4181.70 | +9.85% | 0.28984 | -1.00162 | 0.52656 | 0.7723 | 4.393 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 7951.51 | -39.56% | 0.87747 | -0.17925 | 0.95834 | 0.7439 | 6.005 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 34565.25 | -8.69% | 1.18204 | -0.15167 | 1.29432 | 1.3075 | 9.097 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 5577.79 | -18.70% | 0.37260 | -0.13552 | 0.44000 | 1.0901 | 3.635 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 223.75 | -88.54% | 0.54721 | -0.34979 | 0.57121 | 0.0000 | 0.890 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 3945.59 | -25.48% | 0.51250 | -0.11326 | 0.73644 | 0.9564 | 4.616 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 8904.78 | +2.49% | 0.55618 | -0.72953 | 0.82008 | 1.4642 | 8.459 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 463.83 | -6.42% | 0.01384 | -0.00057 | 0.01874 | 0.0181 | 0.635 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 9380.79 | -10.61% | 0.93752 | -0.67283 | 1.20955 | 1.6883 | 3.818 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · c00bb70
+
+Concurrent run, up to 3 clips at once.
+
+Full verification of i40 lossless run extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| run-extension | 621.31 | -29.10% | 0.09256 | -0.01269 | 0.15939 | 0.1845 | 4.096 |
+
+### Extended set · decision after iteration 40
+
+i36 through i39 preserved all eight development GIFs byte for byte. i36 avoids work on duplicate frames and retains their exact delay. Comparing i36 to i37 in alternating order (two runs each), parallel global and local encodes reduced train from 2.3012 to 1.2028 s and edit from 1.3225 to 0.7354 s. Sharing exact Lloyd assignments (i38) reduced five paired mean times summed across train, elephant, orbit, wiki and sunset from 2.516 to 2.398 s, including a 15% speedup on wiki. Rejected i39 because reusing the winning dictionary allocation gave no reliable wall-time win (2.389 vs 2.429 s in the same five-clip test). i40 extended a run through matching, unchanged pixels as another mask option. It saved 733 bytes on the short clips and 13,503 bytes on the full set. Every full output decoded to the same RGB as i35.
+
+i40 gave 9,213.73 KB / 0.55616 DSSIM ×1000 / 0.85835 flicker on the development set. FFmpeg gave 11,163.72 KB / 0.73485, lossy80 gave 10,256.62 / 0.86841 and gifski Q100 gave 10,446.26 / 0.92554.

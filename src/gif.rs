@@ -144,13 +144,13 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 // legal splice point: neither the dictionary nor the bit width crosses it.
 fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     let len = variants[0].len();
-    const STEP: usize = 512;
+    const STEP: usize = 256;
     let n = len.div_ceil(STEP);
     let mut cost = vec![usize::MAX; n + 1];
     let mut from = vec![(0, 0); n + 1];
     cost[0] = 9;
-    const MAX_STEPS: usize = 24;
-    // Each row holds the minimum cost to the next 24 possible boundaries.
+    const MAX_STEPS: usize = 48;
+    // Each row holds the minimum cost to the next 48 possible boundaries.
     // Only the final shortest path is sequential. Rows share no dictionary.
     type Row = [(u16, u8); MAX_STEPS];
     let mut edges = vec![[(u16::MAX, 0); MAX_STEPS]; n];
