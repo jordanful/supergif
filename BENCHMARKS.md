@@ -6033,3 +6033,99 @@ Full screen test using i52
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | wiki52 | 483.07 | -44.88% | 0.16669 | +0.06144 | 0.26132 | 0.1927 | 3.069 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 941.02 | -7.42% | 0.38190 | -0.28758 | 0.62512 | 1.0424 | 1.113 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 967.98 | -37.96% | 0.68918 | -0.02820 | 0.74410 | 0.7900 | 0.837 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 1637.24 | -16.26% | 0.93631 | -0.07333 | 0.99901 | 1.2271 | 0.925 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 72.24 | -60.89% | 0.57869 | -0.32336 | 0.59957 | 0.0451 | 0.200 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 673.71 | -32.16% | 0.42133 | +0.04077 | 0.48805 | 0.8695 | 0.950 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 920.37 | -25.25% | 0.42596 | +0.09853 | 0.60032 | 1.2981 | 0.987 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 3587.29 | -13.66% | 1.06936 | -0.74544 | 1.23594 | 1.3787 | 1.780 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · c9994e6
+
+Concurrent run, up to 4 clips at once.
+
+Lock frequent exact screen colors and increase lightness resolution on flat backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i53 | 39.81 | -41.46% | 0.04164 | -0.01581 | 0.06206 | 0.1154 | 0.199 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · c9994e6
+
+Isolate the screen error floor on i51 --rate 0.1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| wiki51-low | 577.53 | -34.10% | 0.07832 | -0.02693 | 0.13257 | 0.1942 | 4.297 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · c9994e6
+
+Full screen test using i53
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| wiki53 | 565.18 | -35.51% | 0.10288 | -0.00238 | 0.16051 | 0.1806 | 4.157 |
