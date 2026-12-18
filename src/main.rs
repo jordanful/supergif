@@ -16,14 +16,17 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
         err.fill([0.; 3]);
         let mut pixels: Vec<_> = frame.chunks_exact(3).map(|rgb| lab(rgb, &lut)).collect();
         for (i, &p) in pixels.iter().enumerate() {
-            let activity = color::distance(p, pixels[i.saturating_sub(1)])
-                + color::distance(p, pixels[i.saturating_sub(w)]);
+            let col = i % w;
+            let activity = color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
+                + color::distance(p, pixels[if i < w { i } else { i - w }]);
             let strength = 0.98 * (1. - activity / 6.).max(0.);
             let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
             let (mut index, d) = pal.tree.nearest(x);
             let old = canvas[i];
+            let change = color::distance(p, prev[i]);
+            let penalty = 0.75 + 2.0 / (1. + change * 4.);
             if old != 255
-                && (prev[i] == p || color::distance(x, pal.cols[old as usize]) <= d + 0.75)
+                && (prev[i] == p || color::distance(x, pal.cols[old as usize]) <= d + penalty)
             {
                 index = old;
             }
@@ -32,10 +35,14 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
             if strength > 0. {
                 for j in 0..3 {
                     let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
-                    err[i + 1][j] += 7. * e;
-                    err[i + w - 1][j] += 3. * e;
+                    if col + 1 < w {
+                        err[i + 1][j] += 7. * e;
+                        err[i + w + 1][j] += e;
+                    }
+                    if col > 0 {
+                        err[i + w - 1][j] += 3. * e;
+                    }
                     err[i + w][j] += 5. * e;
-                    err[i + w + 1][j] += e;
                 }
             }
         }

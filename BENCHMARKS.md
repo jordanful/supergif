@@ -241,3 +241,27 @@ On the quick set i04 uses 2,972.79 KB in total with mean DSSIM ×1000 of 0.70816
 | gifski-75 | 220.25 | -88.72% | 2.33599 | +1.43900 | 2.77923 | 0.2674 | 0.169 |
 | gifski-50 | 140.11 | -92.83% | 8.60883 | +7.71184 | 12.84848 | 0.0414 | 0.159 |
 | gifski-100 | 502.46 | -74.28% | 0.63375 | -0.26325 | 0.69874 | 0.6175 | 0.466 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 85f52ee
+
+Compare transparent and opaque rectangle encodings losslessly 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i06 | 1080.92 | -30.72% | 0.62346 | -0.09392 | 0.64766 | 0.9507 | 0.471 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 85f52ee
+
+Compare transparent and opaque rectangle encodings losslessly 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i06 | 1812.49 | -7.30% | 0.86179 | -0.14785 | 0.89431 | 1.8039 | 0.431 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 85f52ee
+
+Compare transparent and opaque rectangle encodings losslessly 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i06 | 76.73 | -58.46% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.306 |
