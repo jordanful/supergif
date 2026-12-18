@@ -2027,3 +2027,83 @@ i25 at higher rate penalty for comparison with the prior default --rate 2
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i25r2 | 38.28 | -43.71% | 0.04101 | -0.01643 | 0.07719 | 0.1209 | 0.122 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 998.60 | -1.76% | 0.35651 | -0.31297 | 0.62102 | 1.0745 | 1.724 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 1040.50 | -33.31% | 0.65997 | -0.05741 | 0.69760 | 0.8433 | 0.646 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 1743.25 | -10.84% | 0.92377 | -0.08587 | 0.97326 | 1.2646 | 0.734 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 74.68 | -59.57% | 0.60222 | -0.29984 | 0.61942 | 0.0542 | 0.204 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 689.80 | -30.54% | 0.44222 | +0.06166 | 0.53271 | 0.9056 | 0.765 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 951.12 | -22.75% | 0.43127 | +0.10384 | 0.59522 | 1.3266 | 0.763 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 3569.93 | -14.08% | 1.31011 | -0.50469 | 1.71489 | 1.6430 | 1.510 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 90b2b75
+
+Concurrent run, up to 4 clips at once.
+
+Try a frozen full dictionary before resetting, with a lossless size veto
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i26 | 43.30 | -36.33% | 0.03414 | -0.02330 | 0.04923 | 0.1195 | 0.181 |

@@ -182,31 +182,6 @@ fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
     debug_assert_eq!(best.len(), cost[n].div_ceil(8));
 }
 
-// GIF89a permits a full dictionary to stay in service. With repeated
-// textures it can be cheaper to keep matching at 12 bits than relearn.
-fn frozen(pixels: &[u8], best: &mut Vec<u8>) {
-    if pixels.len() < 3840 {
-        return;
-    }
-    let mut dict = Dictionary::new(pixels[0]);
-    let mut bits = Bits::start();
-    for &x in &pixels[1..] {
-        let (prefix, width) = (dict.prefix, dict.width);
-        if !dict.extend(x, 4096) {
-            bits.put(prefix, width);
-            if bits.data.len() >= best.len() {
-                return;
-            }
-        }
-    }
-    bits.put(dict.prefix, dict.width);
-    bits.put(257, dict.after_emit());
-    let bytes = bits.finish();
-    if bytes.len() < best.len() {
-        *best = bytes;
-    }
-}
-
 pub struct Gif {
     pub bytes: Vec<u8>,
     width: usize,
@@ -260,6 +235,7 @@ impl Gif {
         for v in [l, t, r - l, b - t] {
             self.word(v);
         }
+        let flags = self.bytes.len();
         self.bytes
             .push(if self.local.is_empty() { 0 } else { 0x87 });
         self.bytes.extend_from_slice(&self.local);
@@ -295,7 +271,22 @@ impl Gif {
         }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
         adaptive(&rect, &mut encoded);
-        frozen(&rect, &mut encoded);
+        // Four-pass row order can group repeated horizontal structures.
+        // The canvas chosen by RDO is unchanged. Only the traversal differs.
+        if b - t >= 8 {
+            let mut passes = Vec::with_capacity(rect.len());
+            let stride = r - l;
+            for (first, step) in [(0, 8), (4, 8), (2, 4), (1, 2)] {
+                for y in (first..b - t).step_by(step) {
+                    passes.extend_from_slice(&rect[y * stride..(y + 1) * stride]);
+                }
+            }
+            let interlaced = compress(&passes);
+            if interlaced.len() < encoded.len() {
+                self.bytes[flags] |= 0x40;
+                encoded = interlaced;
+            }
+        }
         if skipped != 0 {
             let mut opaque = Vec::with_capacity(rect.len());
             for y in t..b {
@@ -331,8 +322,8 @@ impl Gif {
             }
             if hybrid.len() <= encoded.len() + encoded.len() / 50 {
                 adaptive(&rect, &mut hybrid);
-                frozen(&rect, &mut hybrid);
                 if hybrid.len() < encoded.len() {
+                    self.bytes[flags] &= !0x40;
                     encoded = hybrid;
                 }
             }
