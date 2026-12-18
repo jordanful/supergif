@@ -142,7 +142,7 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 // the pending phrase and CLEAR (or EOI) at the destination, without padding.
 // Mask variants must all produce the same displayed colors. A reset is a
 // legal splice point: neither the dictionary nor the bit width crosses it.
-fn adaptive(variants: &[&[u8]], best: &mut Vec<u8>) {
+fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     let len = variants[0].len();
     const STEP: usize = 512;
     let n = len.div_ceil(STEP);
@@ -213,8 +213,8 @@ fn adaptive(variants: &[&[u8]], best: &mut Vec<u8>) {
             }
         }
     }
-    if cost[n].div_ceil(8) >= best.len() {
-        return;
+    if cost[n].div_ceil(8) >= bound {
+        return None;
     }
     let mut segments = Vec::new();
     let mut end = n;
@@ -233,8 +233,58 @@ fn adaptive(variants: &[&[u8]], best: &mut Vec<u8>) {
             if end == pixels.len() { 257 } else { 256 },
         );
     }
-    *best = bits.finish();
-    debug_assert_eq!(best.len(), cost[n].div_ceil(8));
+    let stream = bits.finish();
+    debug_assert_eq!(stream.len(), cost[n].div_ceil(8));
+    Some(stream)
+}
+
+// No bit buffer is needed for rejected trials. The table size
+// determines the number of phrases at each width since the last reset.
+fn fixed_bytes(dict: &mut Dictionary, pixels: &[u8], limit: u16, bound: usize) -> usize {
+    let mut used = 9;
+    dict.reset(pixels[0]);
+    for &x in &pixels[1..] {
+        let full = dict.next == limit;
+        if !dict.extend(x, limit) && full {
+            used += dict.segment_bits();
+            if used.div_ceil(8) >= bound {
+                return bound;
+            }
+            dict.reset(x);
+        }
+    }
+    (used + dict.segment_bits()).div_ceil(8)
+}
+
+#[derive(Clone, Copy)]
+struct Plan {
+    bytes: usize,
+    limit: u16,
+    mask: usize,
+}
+impl Plan {
+    fn price(dict: &mut Dictionary, pixels: &[u8], mask: usize, bound: usize) -> Self {
+        let mut best = Self {
+            bytes: bound,
+            limit: 4096,
+            mask,
+        };
+        for limit in [4096, 2047, 1023, 511] {
+            let bytes = fixed_bytes(dict, pixels, limit, best.bytes);
+            if bytes < best.bytes {
+                best.bytes = bytes;
+                best.limit = limit;
+            }
+        }
+        best
+    }
+    fn materialize(self, variants: &[&[u8]]) -> Vec<u8> {
+        adaptive(variants, self.bytes).unwrap_or_else(|| {
+            let data = lzw(variants[self.mask], self.limit);
+            debug_assert_eq!(data.len(), self.bytes);
+            data
+        })
+    }
 }
 
 pub struct Gif {
@@ -298,24 +348,17 @@ impl Gif {
         for y in t..b {
             rect.extend_from_slice(&data[y * w + l..y * w + r]);
         }
-        let compress = |pixels: &[u8]| {
-            [4096, 2047, 1023, 511]
-                .into_iter()
-                .map(|limit| lzw(pixels, limit))
-                .min_by_key(Vec::len)
-                .unwrap()
-        };
-        let mut encoded = compress(&rect);
+        let mut dict = Dictionary::new(0);
+        let mut plan = Plan::price(&mut dict, &rect, 0, usize::MAX);
         let positions = || (t..b).flat_map(|y| y * w + l..y * w + r);
         let mut candidate = rect.clone();
         let distortion = model.refine(&mut candidate, positions());
-        let refined = compress(&candidate);
+        let refined = Plan::price(&mut dict, &candidate, 0, usize::MAX);
         let bytes = |n: usize| n + n.div_ceil(255);
-        if distortion
-            + model.lambda * 8. * (bytes(refined.len()) as f32 - bytes(encoded.len()) as f32)
+        if distortion + model.lambda * 8. * (bytes(refined.bytes) as f32 - bytes(plan.bytes) as f32)
             < 0.
         {
-            encoded = refined;
+            plan = refined;
             rect = candidate;
         }
         for (&idx, i) in rect.iter().zip(positions()) {
@@ -324,8 +367,8 @@ impl Gif {
             }
         }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
-        if skipped == 0 {
-            adaptive(&[&rect], &mut encoded);
+        let encoded = if skipped == 0 {
+            plan.materialize(&[&rect])
         } else {
             let opaque: Vec<_> = positions().map(|i| model.canvas[i]).collect();
             let mut hybrid = rect.clone();
@@ -348,14 +391,14 @@ impl Gif {
                 if variants.contains(&alt.as_slice()) {
                     continue;
                 }
-                let flat = compress(alt);
-                if flat.len() < encoded.len() {
-                    encoded = flat;
+                let flat = Plan::price(&mut dict, alt, variants.len(), plan.bytes);
+                if flat.bytes < plan.bytes {
+                    plan = flat;
                 }
                 variants.push(alt.as_slice());
             }
-            adaptive(&variants, &mut encoded);
-        }
+            plan.materialize(&variants)
+        };
         for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);

@@ -2431,3 +2431,83 @@ Compute exact segment bit cost from dictionary occupancy and skip identical mask
 ### Extended set · decision after iteration 30
 
 At twice the penalty, i25r2 beats the prior default on aggregate size, mean DSSIM and flicker (8,444.53 KB / 0.69265 / 0.87285). Dropped the frozen dictionary (i26, zero savings) and interlace (i27, three bytes saved for 0.36 s more total quick CPU process wall time). i28 lowered mean DSSIM to 0.57490, slightly increasing bytes and flicker relative to i25. i29 jointly picks CLEAR boundaries and equivalent transparent, opaque or partial repaint representations. It saved 12.60 KB without changing reconstructed pixels. i30 uses a closed form for edge cost and skips duplicate mask spans. Its eight results matched i29 byte for byte. i30 total is 9,161.77 KB / 0.57490 / 0.91676. FFmpeg default gave 11,163.72 / 0.73485, its lossy80 derivative 10,256.62 / 0.86841, and gifski Q100 10,446.26 / 0.92554.
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 1012.50 | -0.39% | 0.32714 | -0.34234 | 0.60077 | 1.0562 | 1.592 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 1062.83 | -31.88% | 0.63494 | -0.08244 | 0.66908 | 0.8941 | 0.654 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 1745.78 | -10.71% | 0.89688 | -0.11276 | 0.93551 | 1.2758 | 0.719 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 74.82 | -59.49% | 0.60276 | -0.29929 | 0.62013 | 0.0596 | 0.203 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 701.74 | -29.34% | 0.39960 | +0.01904 | 0.47147 | 0.9152 | 0.673 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 957.70 | -22.21% | 0.39484 | +0.06741 | 0.54278 | 1.3237 | 0.759 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 3560.84 | -14.30% | 1.30939 | -0.50540 | 1.71613 | 1.6851 | 1.274 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 9e76025
+
+Concurrent run, up to 4 clips at once.
+
+Decouple independent LZW segment simulations from the shortest path and parallelize them
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i31 | 45.58 | -32.99% | 0.03366 | -0.02378 | 0.04879 | 0.1245 | 0.199 |

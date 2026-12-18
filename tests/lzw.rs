@@ -86,14 +86,17 @@ mod wire {
             .collect();
         for limit in [511, 1023, 2047, 4096] {
             let mut bytes = lzw(&data, limit);
+            assert_eq!(
+                bytes.len(),
+                fixed_bytes(&mut Dictionary::new(0), &data, limit, usize::MAX)
+            );
             assert_eq!(expand(&bytes), data);
             let n = bytes.len();
-            adaptive(&[&data], &mut bytes);
+            bytes = adaptive(&[&data], bytes.len()).unwrap_or(bytes);
             assert!(bytes.len() <= n);
             assert_eq!(expand(&bytes), data);
         }
-        let mut bytes = vec![0; data.len() * 2];
-        adaptive(&[&data], &mut bytes);
+        let bytes = adaptive(&[&data], usize::MAX).unwrap();
         assert_eq!(expand(&bytes), data);
     }
 }
