@@ -5937,3 +5937,99 @@ Edit and surf with common bit cost, encoder ce56eec --rate 8
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | mix50-r8 | 6390.39 | -26.45% | 1.12505 | -0.16066 | 1.79847 | 1.6880 | 8.893 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 941.02 | -7.42% | 0.38190 | -0.28758 | 0.62512 | 1.0424 | 1.085 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 967.98 | -37.96% | 0.68918 | -0.02820 | 0.74410 | 0.7900 | 0.832 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 1637.24 | -16.26% | 0.93631 | -0.07333 | 0.99901 | 1.2271 | 0.938 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 72.24 | -60.89% | 0.57869 | -0.32336 | 0.59957 | 0.0451 | 0.187 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 673.71 | -32.16% | 0.42133 | +0.04077 | 0.48805 | 0.8695 | 0.919 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 920.37 | -25.25% | 0.42596 | +0.09853 | 0.60032 | 1.2981 | 0.930 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 3587.29 | -13.66% | 1.06936 | -0.74544 | 1.23594 | 1.3787 | 1.780 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 0bc9bdc
+
+Concurrent run, up to 4 clips at once.
+
+Reduce palette training frequency to square-root counts on majority-color backgrounds
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i52 | 35.27 | -48.14% | 0.05904 | +0.00160 | 0.09086 | 0.1199 | 0.124 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 0bc9bdc
+
+Full screen test using i51
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| wiki51 | 557.41 | -36.39% | 0.09299 | -0.01227 | 0.15956 | 0.1962 | 4.054 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 0bc9bdc
+
+Full screen test using i52
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| wiki52 | 483.07 | -44.88% | 0.16669 | +0.06144 | 0.26132 | 0.1927 | 3.069 |

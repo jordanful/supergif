@@ -196,9 +196,9 @@ impl Palette {
                 p
             })
             .collect();
-        let boost = if flat * 5 > 4 * points.len() { 1.5 } else { 1. };
+        let mut boost = if flat * 5 > 4 * points.len() { 1.5 } else { 1. };
         // Detect a single exact background covering over half the shot.
-        // Use sublinear sample counts only on these low-entropy backgrounds.
+        // Pin recurring text and background colors only on such material.
         let (mut mode, mut votes) = ([0.; 3], 0);
         for &p in &points {
             if votes == 0 {
@@ -210,13 +210,19 @@ impl Palette {
                 votes -= 1;
             }
         }
+        let mut pins = Vec::new();
         if points.iter().filter(|&&p| p == mode).count() > points.len() / 2 {
+            boost = 3.;
             let mut counts = std::collections::HashMap::new();
-            points.retain(|p| {
-                let count = counts.entry(p.map(f32::to_bits)).or_insert(0_usize);
-                *count += 1;
-                count.isqrt().pow(2) == *count
-            });
+            for &p in &points {
+                *counts.entry(srgb(p)).or_insert(0usize) += 1;
+            }
+            pins.extend(
+                counts
+                    .into_iter()
+                    .filter(|&(_, n)| n * 2000 >= points.len()),
+            );
+            pins.sort_unstable_by_key(|&(rgb, n)| (std::cmp::Reverse(n), rgb));
         }
         for p in &mut points {
             p[0] *= boost;
@@ -296,6 +302,18 @@ impl Palette {
                 srgb(p)
             })
             .collect();
+        let mut rgb = rgb;
+        let mut pinned = vec![false; rgb.len()];
+        for (c, _) in pins.into_iter().take(32) {
+            let x = lab(&c, lut);
+            let idx = (0..rgb.len()).filter(|&i| !pinned[i]).min_by(|&i, &j| {
+                distance(x, lab(&rgb[i], lut)).total_cmp(&distance(x, lab(&rgb[j], lut)))
+            });
+            if let Some(i) = idx {
+                rgb[i] = c;
+                pinned[i] = true;
+            }
+        }
         // Rounding can merge centroids. Fill duplicates with the most
         // poorly represented distinct colors from the training samples.
         let mut seen = std::collections::HashSet::new();
