@@ -1,0 +1,99 @@
+//! Exercise the wire representation independently of the encoder's dictionary.
+#[allow(dead_code)]
+#[path = "../src/color.rs"]
+mod color;
+#[allow(dead_code)]
+#[path = "../src/rdo.rs"]
+mod rdo;
+#[allow(dead_code)]
+mod wire {
+    include!("../src/gif.rs");
+
+    // Literal expansion decoder with no prefix table, hash or encoder state.
+    fn expand(stream: &[u8]) -> Vec<u8> {
+        let mut pos: usize = 0;
+        let mut width = 9;
+        let mut table: Vec<Vec<u8>> = Vec::new();
+        let mut prev = Vec::<u8>::new();
+        let mut out = Vec::new();
+        loop {
+            let mut code = 0;
+            for k in 0..width {
+                code |= (((stream[pos / 8] >> (pos % 8)) & 1) as usize) << k;
+                pos += 1;
+            }
+            if pos == 9 {
+                assert_eq!(code, 256);
+            }
+            if code == 256 {
+                table = (0..258).map(|i| vec![i as u8]).collect();
+                prev.clear();
+                width = 9;
+            } else if code == 257 {
+                assert!(!prev.is_empty());
+                assert_eq!(pos.div_ceil(8), stream.len());
+                if pos % 8 != 0 {
+                    assert_eq!(stream[pos / 8] >> (pos % 8), 0);
+                }
+                return out;
+            } else {
+                let entry = if code == table.len() {
+                    let mut p = prev.clone();
+                    p.push(prev[0]);
+                    p
+                } else {
+                    table[code].clone()
+                };
+                if !prev.is_empty() && table.len() < 4096 {
+                    prev.push(entry[0]);
+                    table.push(prev);
+                    if table.len() == 1 << width && width < 12 {
+                        width += 1;
+                    }
+                }
+                out.extend(&entry);
+                prev = entry;
+            }
+        }
+    }
+
+    #[test]
+    fn end_code_on_width_transition() {
+        // An uninterrupted sequence of distinct pairs grows by one code per symbol.
+        let pairs: Vec<_> = (0..64)
+            .flat_map(|a| (64..128).flat_map(move |b| [a, b]))
+            .collect();
+        for n in [
+            1, 2, 254, 255, 256, 766, 767, 768, 1790, 1791, 1792, 3838, 3839, 3840, 3841,
+        ] {
+            let data = &pairs[..n];
+            assert_eq!(expand(&lzw(data, 4096)), data);
+        }
+    }
+
+    #[test]
+    fn adaptive_clear_and_dictionary_wrap() {
+        let mut seed = 771u32;
+        let data: Vec<u8> = (0..90000)
+            .map(|i| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                match i / 9000 % 3 {
+                    0 => 255,
+                    1 => (seed >> 24) as u8,
+                    _ => (seed >> 29) as u8,
+                }
+            })
+            .collect();
+        for limit in [511, 1023, 2047, 4096] {
+            let mut bytes = lzw(&data, limit);
+            assert_eq!(expand(&bytes), data);
+            let n = bytes.len();
+            adaptive(&data, &mut bytes);
+            assert!(bytes.len() <= n);
+            assert_eq!(expand(&bytes), data);
+        }
+        let mut bytes = vec![0; data.len() * 2];
+        adaptive(&data, &mut bytes);
+        assert_eq!(expand(&bytes), data);
+    }
+}
