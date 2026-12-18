@@ -337,3 +337,31 @@ Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i09 | 76.17 | -58.76% | 0.49290 | -0.40915 | 0.50604 | 0.0728 | 0.289 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · ddfd3f5
+
+Expose a rate control and tune temporal and LZW costs together for balanced rate 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i10 | 789.77 | -49.38% | 1.12791 | +0.41053 | 1.26061 | 0.8605 | 0.568 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · ddfd3f5
+
+Expose a rate control and tune temporal and LZW costs together for balanced rate 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i10 | 1545.72 | -20.95% | 1.12910 | +0.11946 | 1.26398 | 1.4258 | 0.512 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · ddfd3f5
+
+Expose a rate control and tune temporal and LZW costs together for balanced rate 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i10 | 72.37 | -60.82% | 0.65548 | -0.24657 | 0.68473 | 0.0433 | 0.302 |
+
+### Decision after iteration 10
+
+i06 saves bytes at unchanged output. i07 and i08 extend the lower-rate frontier. i09 improved the smooth gradient but increased size and distortion on the elephant, so the global lightness weight was reverted. i10 (rate 2) reaches 2,407.86 KB / 0.97083 DSSIM ×1000 / 0.77653 flicker. Rate 1 corresponds to i08 at 2,798.07 KB / 0.76276 / 0.78870. These compare with 3,700.09 KB / 0.87636 for FFmpeg, 3,587.15 KB / 0.93026 for lossy80 and 2,610.47 KB / 2.80877 for gifski Q90. These are totals and unweighted clip means on the quick set only.
