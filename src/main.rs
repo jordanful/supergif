@@ -70,6 +70,7 @@ fn encode_shot(
 ) -> f64 {
     let lut = linear_table();
     let mut error = 0.;
+    let mut nearest = vec![u32::MAX; 65536];
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
     let mut indices = vec![0; w * h];
@@ -103,7 +104,23 @@ fn encode_shot(
             let index = if old != 255 && (prev[i] == p || old_err <= penalty) {
                 old
             } else {
-                let (idx, d) = pal.tree.nearest(x);
+                let (idx, d) = if x == p {
+                    // Cache only unmodified queries. Full RGB tags distinguish
+                    // collisions and 255 is reserved, never an opaque result.
+                    let [r, g, b] = frame.as_chunks::<3>().0[i];
+                    let key = u32::from_le_bytes([r, g, b, 0]);
+                    let cell = &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
+                    if *cell >> 8 == key && *cell as u8 != 255 {
+                        let idx = *cell as u8;
+                        (idx, color::distance(p, pal.cols[idx as usize]))
+                    } else {
+                        let pair = pal.tree.nearest(x);
+                        *cell = (key << 8) | pair.0 as u32;
+                        pair
+                    }
+                } else {
+                    pal.tree.nearest(x)
+                };
                 if old != 255
                     && (old_err <= d + penalty
                         || (change < 0.3
