@@ -40,7 +40,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
             }
         }
         std::mem::swap(&mut pixels, &mut prev);
-        out.frame(&indices, 100 / fps);
+        out.frame(&indices, &canvas, 100 / fps);
     }
     out.finish()
 }

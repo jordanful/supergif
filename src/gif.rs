@@ -89,7 +89,7 @@ impl Gif {
             .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
         gif
     }
-    pub fn frame(&mut self, data: &[u8], delay: usize) {
+    pub fn frame(&mut self, data: &[u8], canvas: &[u8], delay: usize) {
         let w = self.width;
         let (mut l, mut r, mut t, mut b) = (w, 0, data.len() / w, 0);
         for (y, row) in data.chunks_exact(w).enumerate() {
@@ -114,11 +114,25 @@ impl Gif {
         for y in t..b {
             rect.extend_from_slice(&data[y * w + l..y * w + r]);
         }
-        let encoded = [4096, 2047, 1023, 511]
-            .into_iter()
-            .map(|limit| lzw(&rect, limit))
-            .min_by_key(Vec::len)
-            .unwrap();
+        let compress = |pixels: &[u8]| {
+            [4096, 2047, 1023, 511]
+                .into_iter()
+                .map(|limit| lzw(pixels, limit))
+                .min_by_key(Vec::len)
+                .unwrap()
+        };
+        let mut encoded = compress(&rect);
+        let skipped = rect.iter().filter(|&&x| x == 255).count();
+        if skipped != 0 && skipped * 2 < rect.len() {
+            rect.clear();
+            for y in t..b {
+                rect.extend_from_slice(&canvas[y * w + l..y * w + r]);
+            }
+            let flat = compress(&rect);
+            if flat.len() < encoded.len() {
+                encoded = flat;
+            }
+        }
         for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);
