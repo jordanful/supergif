@@ -12,6 +12,7 @@ CACHE = Path('work/sources')
 DEST = Path('samples')
 FF = ['ffmpeg', '-v', 'error', '-nostdin', '-y']
 SOURCES = {
+    'terminal': ('7/7b/EDEX-UI_terminal_emulator.webm', '18161a5b0921464b15d4e6abc3216b07817e4c525a420e77f568e6c92d693cad'),
     'surf': ('2/21/Body_surfing_a_wave.webm', 'c8d5875f7b9c87a2f486d46d5fa97434726227444f69356bed0b56a802ceed99'),
     'train': ('6/62/Train_street_20220807_1205.webm', '44bcf562fef0b01951a0c0d9b1bcb4c7618557e099139459fd5f97cd59c21bda'),
     'sunset': ('4/47/Clouds_at_sunset_(time_lapse).webm', '3cf9cba55da490fbb7b71b73af74c8b115e091e590647ec2c500f53af9fcbfd1'),
@@ -20,6 +21,7 @@ SOURCES = {
     'aerial': ('d/da/Aerial_Surfing.webm', '8a37f1dee61ce8c227f0718cdc0aebfd499a56b0de0282eace82209d7699b4f9'),
 }
 CLIPS = {
+    'terminal': (253, 640, 360),
     'train': (0, 270, 480),
     'surf': (6, 640, 360),
     'sunset': (2, 512, 288),

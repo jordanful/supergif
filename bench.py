@@ -101,7 +101,7 @@ def main():
     ap.add_argument('--only', help='restrict to a single clip by stem')
     ap.add_argument('--jobs', type=int, default=1, help='encode independent clips concurrently')
     ap.add_argument('--resume', action='store_true', help='skip previously measured baseline settings')
-    ap.add_argument('--development', action='store_true', help='omit aerial and flight, the two holdouts')
+    ap.add_argument('--development', action='store_true', help='omit aerial, flight and terminal holdouts')
     ap.add_argument('--args', default='', help='extra encoder arguments, e.g. --args="--rate 2"')
     args = ap.parse_args()
     if not args.baseline and (not args.name or Path(args.name).name != args.name or args.name.startswith(('ff-', 'lossy80-', 'gifski-'))):
@@ -109,7 +109,7 @@ def main():
     sources = sorted(s for s in args.samples.rglob('*') if s.is_file()
                      and s.suffix.lower()[1:] in
                      'mkv mp4 avi mov webm y4m mpg mpeg m4v wmv ts m2ts flv ogv 3gp gif'.split()
-                     and (not args.development or s.stem not in ('aerial','flight'))
+                     and (not args.development or s.stem not in ('aerial','flight','terminal'))
                      and (not args.only or s.stem == args.only))
     if not sources:
         ap.error('no clips found, run ./samples.sh')
