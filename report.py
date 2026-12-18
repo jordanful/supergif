@@ -10,6 +10,8 @@ import shutil
 from pathlib import Path
 from urllib.parse import quote
 
+import bdrate
+
 ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument('--prefix', default='review-r', help='Supergif run name prefix')
 ap.add_argument('--output', type=Path, default='REPORT.html')
@@ -17,7 +19,12 @@ ap.add_argument('--samples', type=Path, default=Path('samples'))
 ap.add_argument('--csv', type=Path, default=Path('RESULTS.csv'))
 ap.add_argument('--bundle-examples', action='store_true',
                 help='copy the edit, orbit and wiki comparison pairs beside the report')
+ap.add_argument('--bd-csv', type=Path, help='BD-rate results, defaults to BD_RATE.csv beside the report')
 args = ap.parse_args()
+if args.bd_csv is None:
+    args.bd_csv = args.output.with_name('BD_RATE.csv')
+if len({p.resolve() for p in (args.csv, args.output, args.bd_csv)}) != 3:
+    ap.error('report, measurements and BD-rate output must be separate files')
 
 
 def url(path):
@@ -75,6 +82,9 @@ with args.csv.open('w', newline='') as out:
     writer.writerow(['clip','sha256_prefix','split','method','revision','bytes','dssim_x1000',
                      'p95_dssim_x1000','flicker','static_pixels','seconds'])
     writer.writerows(records)
+rates = bdrate.analyze(args.csv, args.prefix)
+bdrate.export(rates, args.bd_csv)
+bd_data = json.dumps([rates, url(args.bd_csv), bdrate.NARROW_PCT], ensure_ascii=True, allow_nan=False).replace('<', r'\u003c')
 data = json.dumps([sets, args.prefix, held_out, url(Path('CORPUS.md'))], ensure_ascii=True).replace('<', r'\u003c')
 page = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -117,10 +127,36 @@ a{color:#176961;text-underline-offset:3px}
 #examples p{margin:12px 0 0}
 @media(max-width:720px){#pair{grid-template-columns:minmax(0,1fr)}.tools h2{flex-basis:100%}
 .tools label{min-width:0;flex-wrap:wrap}.tools select{max-width:100%}select{font-size:16px}.stats a{margin-left:0}}
+#bd-rate{margin:22px 0 28px;border-top:1px solid #c6d4ce;padding-top:18px}
+#bd-rate p{max-width:100ch;margin:9px 0 14px}
+#bd-rate .scroll{overflow:auto}
+#bd-rate th{font-size:13px;color:#47606a;background:#f0f4f1}
+#bd-rate td,#bd-rate th{padding:9px 12px}
+#bd-rate .gain{color:#006956}
+#bd-rate .loss{color:#a23a15}
+#bd-rate .muted{color:#526976;font-size:13px}
+#bd-rate .headline{font-size:19px;font-weight:700;letter-spacing:-.02em}
+#bd-rate .note{font-size:14px;color:#405665}
+#bd-rate details{border-top:1px solid #d7e1de;margin-top:12px;padding:10px 0 0}
+#bd-rate summary{color:#176961;font-weight:600;cursor:pointer}
+#bd-rate summary:hover{text-decoration:underline}
+#bd-rate .extent{display:block;font-size:12px;color:#526976}
+#bd-rate .narrow{color:#8a4b0b}
+#bd-rate details table{margin-top:12px}
+#bd-rate td:first-child{font-weight:600}
+#bd-rate .tools a{font-size:14px}
+@media(max-width:790px){
+ #bd-summary thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #bd-summary tr{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;padding:6px 0;border-bottom:1px solid #d7e1de}
+ #bd-rate #bd-summary td{border:0;text-align:left;padding:4px 0;font-size:14px;white-space:normal}
+ #bd-summary td:first-child{grid-column:1/-1}
+ #bd-summary td[data-label]::before{display:block;content:attr(data-label);color:#526976;font-weight:400;font-size:12px}
+ #bd-rate .headline{font-size:18px}
+}
 </style>
 <header><small>SUPERGIF &nbsp; / &nbsp; FULL RESOLUTION &nbsp; / &nbsp; 20 FPS</small>
 <h1>Size versus visual error</h1>
-<p>Smaller files sit farther left. Lower error sits closer to the bottom. Compare the current encoder with the earlier i20 and i44 builds, or inspect a single clip.</p></header>
+<p>Smaller files sit farther left. Lower error sits closer to the bottom. Compare the current encoder with the earlier i20 and i44 builds, or inspect a single clip. <a href="#bd-rate">See BD-rate results ↓</a></p></header>
 <section id="examples" aria-labelledby="example-title" hidden>
 <div class="tools">
 <h2 id="example-title">Compare GIFs</h2>
@@ -134,6 +170,36 @@ a{color:#176961;text-underline-offset:3px}
 </div>
 <div class="foot"><span id="caption"></span><a id="credits" target="_blank" rel="noopener">Footage credits and licenses</a></div>
 </section>
+<section id="bd-rate" aria-labelledby="bd-title">
+<div class="tools"><h2 id="bd-title">BD-rate at matched DSSIM</h2>
+<label>Corpus <select id="bd-group"></select></label>
+<label>Quality range <select id="bd-range"><option value="pair">Each pair</option><option value="common">All four encoders</option></select></label>
+<a id="bd-csv" download="BD_RATE.csv">Download BD-rate CSV</a></div>
+<p>Negative values mean Supergif used fewer bytes at the same measured error. The mean gives each eligible clip equal weight. The pooled result compares total bytes at the same average DSSIM.</p>
+<div class="scroll"><table id="bd-summary" aria-label="BD-rate relative to each baseline">
+<thead><tr><th scope="col">Baseline</th><th scope="col">Mean per clip</th><th scope="col">Clips used</th>
+<th scope="col">Pooled BD-rate</th><th scope="col">Pooled DSSIM × 1,000</th></tr></thead>
+<tbody></tbody></table></div>
+<p id="bd-outcome"></p>
+<p class="note" id="bd-caption" aria-live="polite"></p>
+<details id="bd-breakdown"><summary>Individual clips and quality coverage</summary>
+<p class="note">Each interval shows the shared DSSIM × 1,000 range and its share of Supergif’s measured span. Excluded clips carry no weight in the mean.</p>
+<div class="scroll"><table id="bd-clips" aria-label="Per-clip BD-rate and quality range">
+<thead><tr><th scope="col">Clip</th><th scope="col">FFmpeg</th><th scope="col">gifsicle lossy80</th><th scope="col">gifski</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note" id="bd-robust"></p>
+</details>
+<details id="bd-method"><summary>How BD-rate was calculated</summary>
+<p>The mean gives each eligible clip equal weight. The pooled comparison sums bytes and averages per-clip DSSIM for each setting measured on every selected clip, then fits a separate curve. Equal source durations make the byte ratios equal to bitrate ratios.</p>
+<p>Each encoder contributes its size–error frontier. For a given error we keep the smallest file, then remove points beaten on both measures or tied on one and worse on the other. Only the selected Supergif build enters the calculation. FFmpeg and gifsicle include all tested palette and dithering settings. Gifsicle uses the matching FFmpeg input with lossy set to 80.</p>
+<p>We require at least four distinct frontier points on each curve and a positive overlap. Piecewise cubic Hermite interpolation (PCHIP) fits natural log bytes against linear mean DSSIM. We integrate the difference between Supergif and the baseline across the overlap, divide by the interval width and report 100 × (exp(mean difference) − 1). No extrapolation is used.</p>
+<p>The table below always uses each pair’s full pooled overlap. Fitting against log DSSIM gives equal weight to equal ratios of error. The chart’s vertical-axis control affects only the chart. The BD-rate estimates do not include flicker, speed or subjective judgments.</p>
+<div class="scroll"><table id="bd-sensitivity" aria-label="Pooled interpolation sensitivity">
+<thead><tr><th scope="col">Baseline</th><th scope="col">Baseline points</th><th scope="col">Supergif points</th><th scope="col">Linear DSSIM</th><th scope="col">Log DSSIM</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note">Method references include <a href="https://www.itu.int/dms_pub/itu-t/opb/tut/T-TUT-ASC-2020-HSTP1-PDF-E.pdf#page=11">ITU-T HSTP-VID-WPOM</a> and <a href="https://arxiv.org/abs/2304.12852">Herglotz et al. on interpolation and quality scaling</a>.</p>
+</details>
+</section>
 <h2>Rate–distortion curves</h2>
 <div class="controls"><label>Source<select id="sample"></select></label>
 <label>Vertical axis<select id="metric"><option value="1">DSSIM × 1,000</option><option value="2">Static-region flicker</option><option value="4">95th percentile DSSIM × 1,000</option></select></label></div>
@@ -141,12 +207,85 @@ a{color:#176961;text-underline-offset:3px}
 <svg viewBox="0 0 900 405" role="img" aria-label="File size and error per encoder"></svg>
 <div id="details" aria-live="polite">Hover or focus a point for measurements.</div>
 <p>Axes use logarithmic spacing for file size and log(1 + error) for distortion. Lines connect measured size and error frontier points within each encoder. Individual dots include dominated settings. Totals use summed decimal KB and unweighted mean clip errors, including the mean of per-clip 95th percentiles.</p>
-<div style="overflow:auto"><table><thead><tr><th>Setting</th><th>KB</th><th>DSSIM × 1,000</th><th>Flicker</th><th>Encode s</th><th>p95 × 1,000</th></tr></thead><tbody></tbody></table></div>
+<div style="overflow:auto"><table id="measurements"><thead><tr><th>Setting</th><th>KB</th><th>DSSIM × 1,000</th><th>Flicker</th><th>Encode s</th><th>p95 × 1,000</th></tr></thead><tbody></tbody></table></div>
 <p>Gifsicle consumes the corresponding FFmpeg GIF. Its elapsed time excludes the first encode. Times exclude preparation and scoring and include concurrent runs. Use the paired timings in the log for speed comparisons.</p>
 <script>
 const [sets,prefix,heldOut,credits]=__DATA__;
 const clips=sets.slice();
 const q=s=>document.querySelector(s);
+const [bd,bdFile,narrowPct]=__BD__;
+const bdGroup=q('#bd-group');
+q('#bd-csv').href=bdFile;
+const groupTitles={all:'All clips',development:'Development',holdout:'Held out'};
+for(const [key,rows] of Object.entries(bd.groups)){
+  bdGroup.add(new Option(groupTitles[key]+' ('+rows.FFmpeg.total+')',key));
+}
+const percent=x=>x===null?'—':(x<0?'−':x>0?'+':'')+Math.abs(x).toFixed(2)+'%';
+const interval=(lo,hi)=>lo===null?'—':lo.toPrecision(4)+' – '+hi.toPrecision(4);
+function bdCell(row,text,number=null){
+  const cell=row.insertCell();
+  cell.textContent=text;
+  if(number!==null)cell.className=number<0?'gain':number>0?'loss':'';
+  if(cell.cellIndex>0)cell.dataset.label=row.closest('table').tHead.rows[0].cells[cell.cellIndex].textContent;
+  return cell;
+}
+function drawBD(){
+  const group=bdGroup.value,rows=bd.groups[group];
+  const common=q('#bd-range').value==='common',key=common?'common_':'';
+  const range=s=>common?interval(s.common_min,s.common_max):interval(s.dssim_min,s.dssim_max);
+  const missing=s=>s.status==='ok'?'no four-way overlap':s.status;
+  const summary=q('#bd-summary tbody'),detail=q('#bd-clips tbody'),sensitivity=q('#bd-sensitivity tbody');
+  for(const el of [summary,detail,sensitivity])el.replaceChildren();
+  for(const [name,s] of Object.entries(rows)){
+    const tr=summary.insertRow();
+    bdCell(tr,name);
+    const mean=s[key+'clip_mean_pct'],pooled=s[key+'bd_rate_pct'];
+    bdCell(tr,percent(mean),mean).classList.add('headline');
+    bdCell(tr,s[key+'eligible']+' / '+s.total);
+    bdCell(tr,percent(pooled),pooled);
+    bdCell(tr,pooled===null?missing(s):range(s));
+    const sens=sensitivity.insertRow();
+    bdCell(sens,name);bdCell(sens,s.anchor_points);bdCell(sens,s.supergif_points);
+    bdCell(sens,percent(s.bd_rate_pct),s.bd_rate_pct);
+    bdCell(sens,percent(s.log_dssim_bd_rate_pct),s.log_dssim_bd_rate_pct);
+  }
+  const s=rows.FFmpeg;
+  const info=common?'Every baseline uses the same clips and the same quality range within each clip.':
+    'Each pair uses its own overlap. Choose “All four encoders” to compare the same clips and quality ranges.';
+  q('#bd-caption').textContent=info+' Pooled curves use all '+s.total+' clips in this group.';
+  q('#bd-robust').textContent='Removing narrow intervals (under '+narrowPct+'% of Supergif’s span) gives '+
+    Object.entries(rows).map(([name,v])=>name+' '+percent(v[key+'wide_mean_pct'])+' ('+v[key+'wide_eligible']+' clips)').join(', ')+'.';
+  const losses=[];
+  let eligible=0,smaller=0;
+  for(const [name,values] of Object.entries(bd.clips)){
+    if(group!=='all' && bd.splits[name]!==group)continue;
+    const tr=detail.insertRow();
+    bdCell(tr,name);
+    for(const [baseline,score] of Object.entries(values)){
+      const value=score[key+'bd_rate_pct'];
+      if(value===null){
+        bdCell(tr,missing(score)).className='muted';
+        continue;
+      }
+      eligible++;
+      if(value<0)smaller++;
+      if(value>0)losses.push(percent(value).slice(1)+' more than '+baseline+' on '+name);
+      const cell=bdCell(tr,percent(value),value);
+      const span=common?score.common_span_pct:score.supergif_span_pct;
+      const note=document.createElement('span'),narrow=span<narrowPct;
+      note.className='extent'+(narrow?' narrow':'');
+      note.textContent=range(score)+' · '+span.toFixed(1)+'%'+(narrow?' · narrow':'');
+      cell.append(note);
+    }
+  }
+  q('#bd-outcome').textContent=eligible?
+    'Supergif used fewer bytes in '+smaller+' of '+eligible+' eligible clip comparisons.'+
+      (losses.length && losses.length<=3?' It used '+losses.join(' and ')+'.':''):
+    'No clips supported a comparison in this quality range.';
+}
+bdGroup.onchange=drawBD;
+q('#bd-range').onchange=drawBD;
+drawBD();
 const colors=['#00776e','#2261bd','#bf5411','#703daf','#687380','#ae3465'];
 const labels=['Supergif','FFmpeg','gifsicle lossy80','gifski','Supergif i20','Supergif i44'];
 const group=k=>k.startsWith(prefix)?0:k.startsWith('ff-')?1:k.startsWith('lossy80-')?2:k.startsWith('prev-r')?4:k.startsWith('final-r')?5:3;
@@ -168,7 +307,7 @@ sets.forEach(([name],i)=>q('#sample').add(new Option(name,i)));
 labels.forEach((l,i)=>{const label=document.createElement('span');label.style.color=colors[i];label.textContent='● '+l;q('#legend').append(label)});
 function draw(){
  const m=Number(q('#metric').value), entries=Object.entries(sets[Number(q('#sample').value)][1]);
- const svg=q('svg');svg.replaceChildren();q('tbody').replaceChildren();q('#details').textContent='Hover or focus a point for measurements.';
+ const svg=q('svg');svg.replaceChildren();q('#measurements tbody').replaceChildren();q('#details').textContent='Hover or focus a point for measurements.';
  const points=entries.filter(([k,v])=>v[m]!==null);
  if(!points.length){q('#details').textContent='No observations';return;}
  const node=(name,attrs,text='')=>{const n=document.createElementNS('http://www.w3.org/2000/svg',name);for(const key in attrs)n.setAttribute(key,attrs[key]);n.textContent=text;svg.append(n);return n};
@@ -190,7 +329,7 @@ function draw(){
    node('polyline',{points:line.join(' '),stroke:colors[g],'stroke-width':g?1.7:3,fill:'none'});
  }
  for(const [k,v] of entries.sort((a,b)=>group(a[0])-group(b[0])||a[1][0]-b[1][0])){
-   const row=q('tbody').insertRow(),g=group(k);
+   const row=q('#measurements tbody').insertRow(),g=group(k);
    const cells=[title(k),...v.map((n,j)=>n===null?'—':n.toFixed(j===0?1:4))];
    cells.forEach(t=>row.insertCell().textContent=t);row.cells[0].style.color=colors[g];
    if(k===prefix+'1')row.className='active';
@@ -311,4 +450,4 @@ if(extra.length && clips.some(entry=>available(entry).length)){
 }
 
 </script></html>"""
-args.output.write_text(page.replace('__DATA__', data))
+args.output.write_text(page.replace('__DATA__', data).replace('__BD__', bd_data))

@@ -21,10 +21,39 @@ async function verify(browser, dir, full) {
   const methods = p.locator('figure select');
   const imgs = p.locator('#pair img');
   assert.equal(await p.locator('#clip option').count(), full ? 11 : 3);
-  assert.equal(await methods.first().locator('option').count(), full ? 29 : 2);
+  assert.equal(await methods.first().locator('option').count(), full ? 60 : 2);
   assert.equal(await methods.first().inputValue(), 'review-r2.5');
   assert.equal(await methods.last().inputValue(), 'gifski-100');
-  assert.equal(await p.locator('svg circle').count(), 29);
+  assert.equal(await p.locator('svg circle').count(), 60);
+  assert.equal(await p.locator('#measurements tbody tr').count(), 60);
+  assert.equal(await p.locator('#bd-summary tbody tr').count(), 3);
+  assert.equal(await p.locator('#bd-sensitivity tbody tr').count(), 3);
+  assert.equal(await p.locator('#bd-csv').getAttribute('href'), 'BD_RATE.csv');
+  const scores = p.locator('#bd-summary .headline');
+  const original = await scores.allTextContents();
+  assert(original.every(value => /^−[0-9]+\.\d\d%$/.test(value)));
+  const coverage = p.locator('#bd-summary tbody tr td:nth-child(3)');
+  assert.deepEqual(await coverage.allTextContents(), ['9 / 11', '7 / 11', '11 / 11']);
+  await p.locator('#bd-breakdown summary').click();
+  assert.equal(await p.locator('#bd-clips .narrow').count(), 2);
+  assert.match(await p.locator('#bd-outcome').textContent(), /26 of 27.*2.87% more than gifsicle lossy80 on wiki/);
+  await p.selectOption('#bd-range', 'common');
+  assert.deepEqual(await coverage.allTextContents(), Array(3).fill('7 / 11'));
+  assert.equal(await p.locator('#bd-clips .narrow').count(), 3);
+  assert.notDeepEqual(await scores.allTextContents(), original);
+  await p.selectOption('#bd-group', 'holdout');
+  assert.deepEqual(await coverage.allTextContents(), Array(3).fill('1 / 3'));
+  assert.deepEqual(await p.locator('#bd-summary tbody tr td:nth-child(4)').allTextContents(),
+    Array(3).fill('—'));
+  await p.selectOption('#bd-range', 'pair');
+  for (const [name, size] of [['development', 8], ['holdout', 3], ['all', 11]]) {
+    await p.selectOption('#bd-group', name);
+    assert.equal(await p.locator('#bd-clips tbody tr').count(), size);
+    assert((await p.locator('#bd-caption').textContent()).includes('all ' + size + ' clips'));
+    if (name !== 'all') assert.notDeepEqual(await scores.allTextContents(), original);
+  }
+  assert.deepEqual(await scores.allTextContents(), original);
+  await p.locator('#bd-breakdown summary').click();
   const first = await imgs.first().screenshot();
   await p.waitForTimeout(1150);
   assert(!first.equals(await imgs.first().screenshot()), 'example did not animate');
@@ -51,6 +80,9 @@ async function verify(browser, dir, full) {
     assert(fs.statSync(fileURLToPath(await link.evaluate(a => a.href))).size > 0);
   }
   await p.setViewportSize({width:390, height:850});
+  await p.locator('#bd-method summary').click();
+  await p.locator('#bd-breakdown summary').click();
+  assert(await p.locator('#bd-summary').evaluate(el => el.scrollWidth <= el.parentElement.clientWidth));
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await p.close();
@@ -60,7 +92,7 @@ async function verify(browser, dir, full) {
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'supergif examples '));
   try {
-    for (const name of ['REPORT.html','examples','CORPUS.md']) {
+    for (const name of ['REPORT.html','BD_RATE.csv','examples','CORPUS.md']) {
       fs.cpSync(name, path.join(dir,name), {recursive:true});
     }
     for (const engine of [chromium, webkit]) {

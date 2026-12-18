@@ -32,11 +32,38 @@ The encoder reads the entire clip and buffers its output. The video front end al
 
 Open [REPORT.html](REPORT.html) and choose a clip and two encoder settings. Click either GIF to see it at its native size. **Restart both** reloads the pair together. Browser decoding can introduce small playback offsets. Each preview uses the original measured file and shows its own size, DSSIM and flicker.
 
-The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording. Keep this directory and [CORPUS.md](CORPUS.md) beside the HTML when sharing the examples. The chart works without these assets. With the full local benchmark cache, all 319 GIFs are selectable. Regenerate the six bundled files with `python3 report.py --bundle-examples` after a new sweep.
+The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording. Keep this directory, [CORPUS.md](CORPUS.md) and [BD_RATE.csv](BD_RATE.csv) beside the HTML when sharing the examples and CSV download. The chart and BD-rate tables work without these assets. With the full local benchmark cache, all 660 GIFs are selectable. Regenerate the six bundled files with `python3 report.py --bundle-examples` after a new sweep.
+
+## BD-rate at matched DSSIM
+
+The [BD-rate section of the report](REPORT.html#bd-rate) compares Supergif with each baseline over the quality range both reached. A BD-rate of −20% means Supergif needed an estimated 20% fewer bytes at equal DSSIM, averaged over that range. The mean gives each eligible clip equal weight.
+
+| Baseline | Mean per clip | Smaller / eligible | Mean on the same 7 clips | Pooled across 11 clips |
+|:--|--:|--:|--:|--:|
+| FFmpeg palettegen/paletteuse | −19.12% | 9 / 9 | −19.70% | −30.65% |
+| gifsicle -O3 --lossy=80 | −17.05% | 6 / 7 | −17.05% | −32.19% |
+| gifski | −31.85% | 11 / 11 | −27.14% | −25.80% |
+
+**Coverage matters.** The edit and moving grid had no shared error range with FFmpeg or gifsicle. Flight and terminal also had none with gifsicle. The Wikipedia recording used 2.87% more bytes than gifsicle over their shared range. Two pairwise comparisons covered less than 10% of Supergif’s error range. Excluding aerial versus gifsicle and the moving grid versus gifski changes those means to −13.51% and −29.38%, respectively.
+
+Choose **All four encoders** in the report to require the same error interval for every baseline within each clip. Seven clips qualify. For the separate pooled comparison, each setting contributes total bytes and mean DSSIM across all 11 clips. Restricting these pooled curves to their common interval of 1.3310–1.9069 DSSIM × 1,000 gives −27.03% against FFmpeg, −32.19% against gifsicle and −26.33% against gifski. A pooled comparison can include clips that lack individual overlap. DSSIM does not measure temporal flicker or encode time.
+
+### Recalculate from the published measurements
+
+```sh
+python3 bdrate.py --csv RESULTS.csv --output BD_RATE.csv
+python3 tests/bdrate_test.py
+```
+
+These commands need only the Python standard library. [BD_RATE.csv](BD_RATE.csv) contains the per-clip and pooled estimates, intervals, point counts and exclusions. For group rows, `bd_rate_pct` is pooled and `clip_mean_pct` is the arithmetic mean of eligible per-clip estimates. Columns starting with `common_` use the four-encoder intersection. Columns containing `wide_` exclude overlaps below 10% of Supergif’s measured DSSIM span.
+
+[bdrate.py](bdrate.py) keeps the smallest file for each error and drops dominated points. It requires four distinct points on each frontier and a positive overlap. All clips are five seconds long, so byte ratios equal bitrate ratios. The calculation integrates piecewise cubic Hermite interpolants (PCHIP) of log bytes against linear DSSIM over the shared interval without extrapolation. It exponentiates the mean log-rate difference and reports the percentage change. The report also checks the effect of using log DSSIM. See [ITU-T HSTP-VID-WPOM](https://www.itu.int/dms_pub/itu-t/opb/tut/T-TUT-ASC-2020-HSTP1-PDF-E.pdf#page=11) and [Herglotz et al.](https://arxiv.org/abs/2304.12852) for the method and its limitations.
+
+For an independent numerical check, install [bjontegaard](https://github.com/FAU-LMS/bjontegaard) version 1.3.0 in a virtual environment and run the same tests there. The reference check covers the linear and log DSSIM comparisons and the restricted four-encoder intervals.
 
 ## Results on 11 clips
 
-The [offline chart](REPORT.html) and [measurements](RESULTS.csv) cover 29 settings on 11 five-second videos. The [corpus notes](CORPUS.md) list the source footage, credits and time ranges. Eight development clips cover wildlife, a synthetic gradient, a fast train, surf, a sunset, a screen capture and a four-cut edit. Three additional recordings of aerial surfing, an aircraft window and a terminal stayed out of the quick optimization runs. Full runs use 100 frames per clip. The totals sum decimal MB and average per-clip errors with equal weight. Lower is better in all three columns.
+The [offline chart](REPORT.html) and [measurements](RESULTS.csv) cover 60 settings on 11 five-second videos. The [corpus notes](CORPUS.md) list the source footage, credits and time ranges. Eight development clips cover wildlife, a synthetic gradient, a fast train, surf, a sunset, a screen capture and a four-cut edit. Three additional recordings of aerial surfing, an aircraft window and a terminal stayed out of the quick optimization runs. Full runs use 100 frames per clip. The totals sum decimal MB and average per-clip errors with equal weight. Lower is better in all three columns.
 
 | Method | MB | DSSIM ×1000 | Flicker |
 |:--|--:|--:|--:|
@@ -84,8 +111,8 @@ Install gifsicle and optionally gifski. Cargo builds the pinned dssim-core depen
 ./samples.sh
 python3 bench.py --samples samples --quick --development --baseline --jobs 4
 python3 bench.py --samples samples --quick --development --name trial --note "New candidate" --jobs 4
-python3 bench.py --samples samples --baseline --resume --jobs 3
-for r in 0.5 1 2 2.5 4 8; do
+python3 bench.py --samples samples --baseline --dense --resume --jobs 3
+for r in 0 0.5 1 2 2.5 4 6 8 10 12; do
     python3 bench.py --samples samples --name "review-r$r" --args="--rate $r" --note "Full sweep" --jobs 4
 done
 python3 report.py --bundle-examples
@@ -113,7 +140,7 @@ python3 report.py
 
 Each run appends measurements to [BENCHMARKS.md](BENCHMARKS.md). Use unique names to preserve previous GIFs and JSON in `work/{quick,full}/`. Commit code before measuring. An asterisk marks a dirty tree. A source hash identifies each input. Use one job for latency measurements. The default report includes all matching `review-r`, `final-r`, `prev-r` and baseline results from the current corpus. Use `--prefix` for another sweep. The CSV identifies `final-r` as encoder revision `83c3747` and `prev-r` as encoder revision `1f7144f`. Concurrent runs measure throughput and can interfere with one another's timings.
 
-The FFmpeg baseline uses palettegen/paletteuse with 64, 128 and 256 entries plus Bayer and undithered 256-entry runs. Each goes through gifsicle -O3 --lossy=80. Gifski gets RGB PNGs at Q50, Q75, Q90 and Q100 with explicit dimensions.
+The dense FFmpeg sweep runs palettegen/paletteuse with palette limits from 32 to 256 in steps of 32, both undithered and with sierra2_4a, plus Bayer at 256. Each of these 17 GIFs goes through `gifsicle -O3 --lossy=80`. Gifski gets RGB PNGs at Q50, Q75, Q90, Q95, Q98, Q99 and Q100 with explicit dimensions. The shorter default sweep uses five FFmpeg settings, their five gifsicle derivatives and four gifski settings. The two historical Supergif builds appear only in the comparison chart.
 
 The harness checks dimensions, presentation times and duration, decodes the composited GIF with FFmpeg, and samples at the reference cadence. It compares every frame with DSSIM and reports the mean and 95th percentile. Flicker measures the RMS difference between source and reconstruction frame-to-frame RGB changes where every channel in a 3×3 source neighborhood changed by at most three levels. The frame count and all delays must agree with the reference for Supergif.
 
@@ -124,13 +151,13 @@ cargo test
 python3 tests/format.py
 python3 tests/cli.py
 # After the full sweep, with Pillow installed for independent decoding
-python3 tests/corpus.py review-r0.5 review-r1 review-r2 review-r2.5 review-r4 review-r8 --cross-decode
+python3 tests/corpus.py review-r0 review-r0.5 review-r1 review-r2 review-r2.5 review-r4 review-r6 review-r8 review-r10 review-r12 --cross-decode
 npm install --prefix work/browser playwright@1.66.1 pngjs@7
 work/browser/node_modules/.bin/playwright install firefox webkit
 TMPDIR="$PWD/work/browser" NODE_PATH="$PWD/work/browser/node_modules" node tests/browsers.cjs
 NODE_PATH="$PWD/work/browser/node_modules" node tests/report.cjs --full
 ```
 
-The release sweep passed GIF structure, bounds and timing checks for 66 GIFs containing 6,600 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. The optional `--rescore` flag recomputes DSSIM and flicker.
+The release sweep passed GIF structure, bounds and timing checks for 110 GIFs containing 11,000 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. The optional `--rescore` flag recomputes DSSIM and flicker.
 
 The browser test uses installed Chrome plus Playwright Firefox and WebKit. It samples a moving marker and a static color bar. Screenshot timing is approximate. The compositor test sampled 20.20, 20.07 and 20.49 fps in Chrome, Firefox and WebKit respectively. Safari cadence remains unmeasured. Safari 27.2 visibly animated the marker in an earlier manual check. Browser tests cover selected files and builds.
