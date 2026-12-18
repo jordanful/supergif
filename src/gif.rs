@@ -38,8 +38,8 @@ impl Bits {
 struct Dictionary {
     table: [u32; 8192],
     transparent: [u16; 4096],
-    pairs: Vec<u32>,
-    epoch: u32,
+    pairs: Vec<u16>,
+    epoch: u16,
     next: u16,
     prefix: u16,
 }
@@ -91,11 +91,11 @@ impl Dictionary {
         if self.prefix < 256 {
             let entry = self.pairs[key as usize];
             if (entry & !4095) == self.epoch {
-                self.prefix = (entry & 4095) as u16;
+                self.prefix = entry & 4095;
                 return true;
             }
             if self.next < limit {
-                self.pairs[key as usize] = self.epoch | self.next as u32;
+                self.pairs[key as usize] = self.epoch | self.next;
             }
         } else if x == 255 {
             let link = &mut self.transparent[self.prefix as usize];

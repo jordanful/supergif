@@ -119,7 +119,7 @@ mod wire {
             }
         }
         // Exercise the very long input epoch rollover without a giant buffer.
-        dict.epoch = u32::MAX - 4095;
+        dict.epoch = u16::MAX - 4095;
         dict.pairs[12] = 4096 | 258;
         dict.reset(0);
         assert!(!dict.extend(12, 4096));
