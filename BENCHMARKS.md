@@ -485,3 +485,27 @@ Reduce dither shimmer by testing near-static reuse against the undiffused target
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i11 | 73.30 | -60.32% | 0.64591 | -0.25614 | 0.67216 | 0.0326 | 0.430 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · c0d2bfd
+
+Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i12 | 970.37 | -37.80% | 0.74449 | +0.02711 | 0.81505 | 0.8022 | 0.661 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · c0d2bfd
+
+Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i12 | 1735.29 | -11.25% | 0.94405 | -0.06559 | 1.00947 | 1.3102 | 0.587 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · c0d2bfd
+
+Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i12 | 73.06 | -60.44% | 0.64591 | -0.25614 | 0.67216 | 0.0326 | 0.315 |
