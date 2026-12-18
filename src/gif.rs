@@ -438,35 +438,37 @@ impl Gif {
         let mut rect = area.copy(data, w);
         let mut dict = Dictionary::new(0);
         let mut plan = Plan::price(&mut dict, &rect, 0, usize::MAX);
-        let mut candidate = rect.clone();
-        let distortion = model.refine(&mut candidate, area.positions(w));
-        // Refinement may turn the outermost updates into transparent holds.
-        // Compare the new rectangle with the original using its own dimensions.
-        let inner = Rect::bounds(&candidate, area.width);
-        let frame_cost = |n: usize| n + n.div_ceil(255);
-        if inner.is_none() {
-            let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
-            if distortion < model.lambda * 8. * saving as f32 {
-                return self.hold(delay);
-            }
-        } else if let Some(crop) = inner {
-            if crop.width != area.width || crop.height != area.height {
-                candidate = crop.copy(&candidate, area.width);
-            }
-            let refined = Plan::price(&mut dict, &candidate, 0, usize::MAX);
-            if distortion
-                + model.lambda
-                    * 8.
-                    * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
-                < 0.
-            {
-                area = Rect {
-                    x: area.x + crop.x,
-                    y: area.y + crop.y,
-                    ..crop
-                };
-                plan = refined;
-                rect = candidate;
+        if model.lambda > 0. {
+            let mut candidate = rect.clone();
+            let distortion = model.refine(&mut candidate, area.positions(w));
+            // Refinement may turn the outermost updates into transparent holds.
+            // Compare the new rectangle with the original using its own dimensions.
+            let inner = Rect::bounds(&candidate, area.width);
+            let frame_cost = |n: usize| n + n.div_ceil(255);
+            if inner.is_none() {
+                let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
+                if distortion < model.lambda * 8. * saving as f32 {
+                    return self.hold(delay);
+                }
+            } else if let Some(crop) = inner {
+                if crop.width != area.width || crop.height != area.height {
+                    candidate = crop.copy(&candidate, area.width);
+                }
+                let refined = Plan::price(&mut dict, &candidate, 0, usize::MAX);
+                if distortion
+                    + model.lambda
+                        * 8.
+                        * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
+                    < 0.
+                {
+                    area = Rect {
+                        x: area.x + crop.x,
+                        y: area.y + crop.y,
+                        ..crop
+                    };
+                    plan = refined;
+                    rect = candidate;
+                }
             }
         }
         for (&idx, i) in rect.iter().zip(area.positions(w)) {

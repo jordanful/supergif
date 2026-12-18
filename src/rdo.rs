@@ -50,10 +50,13 @@ impl Model<'_> {
             while child != 0 {
                 let link = links[child as usize];
                 let d = cost(link.symbol);
-                if d < best {
+                // Among equivalent held symbols, keep a transparent run
+                // intact even when the opaque extension was inserted later.
+                let transparent = *v == 255 && link.symbol == 255;
+                if d < best || (transparent && d == best) {
                     best = d;
                     winner = child;
-                    if d <= d0 {
+                    if d <= d0 && (*v != 255 || transparent) {
                         break;
                     }
                 }
@@ -84,4 +87,24 @@ impl Model<'_> {
         }
         distortion
     }
+}
+
+#[test]
+fn held_tie_prefers_transparency_over_the_newest_child() {
+    // Insert (0,255), then (0,1), then ask to hold canvas color 1.
+    let mut rect = [0, 255, 0, 1, 0, 255];
+    let mut canvas = [1; 6];
+    canvas[3] = 255;
+    let mut targets = [Target::default(); 6];
+    targets[3].x = [10.; 3];
+    targets[1].x = [10.; 3];
+    targets[5].x = [10.; 3];
+    let m = Model {
+        colors: &[[0.; 3], [10.; 3]],
+        targets: &targets,
+        canvas: &mut canvas,
+        lambda: 0.1,
+    };
+    m.refine(&mut rect, 0..6);
+    assert_eq!(rect[5], 255);
 }

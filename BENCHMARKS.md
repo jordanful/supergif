@@ -5431,3 +5431,83 @@ Bound temporal reuse by the largest possible motion discount and validate video 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i46 | 43.71 | -35.72% | 0.03298 | -0.02446 | 0.04532 | 0.1126 | 0.211 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 1028.68 | +1.20% | 0.31623 | -0.35325 | 0.48390 | 1.0066 | 1.336 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 1046.39 | -32.93% | 0.64372 | -0.07366 | 0.67950 | 0.8221 | 1.026 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 1739.33 | -11.04% | 0.90585 | -0.10379 | 0.95583 | 1.1975 | 1.166 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 73.91 | -59.98% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.217 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 686.12 | -30.91% | 0.42193 | +0.04137 | 0.50486 | 0.8721 | 1.097 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 943.85 | -23.34% | 0.42557 | +0.09814 | 0.57784 | 1.2983 | 0.962 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 3638.86 | -12.42% | 1.10224 | -0.71255 | 1.43505 | 1.5150 | 1.717 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 4f85a7e
+
+Concurrent run, up to 4 clips at once.
+
+Price refined bounds before emitting descriptors and encode unchanged local frames with a global transparent pixel
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i47 | 43.45 | -36.11% | 0.03298 | -0.02447 | 0.04531 | 0.1127 | 0.223 |
