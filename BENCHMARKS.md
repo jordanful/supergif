@@ -2671,3 +2671,83 @@ Price temporal error changes explicitly when choosing between a repaint and a ho
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i33 | 43.99 | -35.32% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.186 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 1005.47 | -1.08% | 0.34178 | -0.32770 | 0.60491 | 1.0338 | 1.502 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 1048.90 | -32.77% | 0.64378 | -0.07360 | 0.67947 | 0.8221 | 0.585 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 1740.98 | -10.96% | 0.90585 | -0.10379 | 0.95586 | 1.1975 | 0.664 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 74.32 | -59.76% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.196 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 686.62 | -30.86% | 0.42085 | +0.04029 | 0.50345 | 0.8720 | 0.616 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 945.13 | -23.24% | 0.42318 | +0.09574 | 0.57872 | 1.2963 | 0.712 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 3565.93 | -14.17% | 1.31020 | -0.50460 | 1.71629 | 1.5497 | 1.165 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · b6ae334
+
+Concurrent run, up to 4 clips at once.
+
+Detect cumulative palette drift across a pan and give the longest shot the global table
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i34 | 43.99 | -35.32% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.180 |

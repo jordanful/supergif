@@ -31,7 +31,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             start = hist;
         }
         if (len >= 4 && variation(&last) > samples)
-            || (len >= 12 && variation(&start) > samples && t + 8 <= src.len() / stride)
+            || (len >= 12 && variation(&start) > samples / 2 && t + 8 <= src.len() / stride)
         {
             cuts.push(t * stride);
             start = hist;
@@ -42,7 +42,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     let try_partition = |bounds: &[usize]| {
         // A GIF global table can be used by any image without a local
         // table, even when the first image itself needs a local table.
-        let longest = bounds.windows(2).max_by_key(|p| p[1] - p[0]).unwrap();
+        let longest = bounds.windows(2).rev().max_by_key(|p| p[1] - p[0]).unwrap();
         let global = Palette::train(&src[longest[0]..longest[1]], &lut);
         let mut gif = Gif::new(w, h, &global.rgb);
         let mut error = 0.;
