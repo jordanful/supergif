@@ -28,6 +28,12 @@ target/release/supergif 854 480 20 input.rgb --rate 1 out.gif
 
 The encoder reads the entire clip and buffers its output. The video front end also uses a temporary RGB file. Five seconds at 854×480 and 20 fps needs about 123 MB of input storage. Use short clips. The first frame initializes an opaque canvas. Index 255 is reserved for unchanged pixels. Input alpha, HDR tone mapping and variable frame durations are outside this implementation.
 
+## Compare the GIFs
+
+Open [REPORT.html](REPORT.html) and choose a clip and two encoder settings. Click either GIF to see it at its native size. **Restart both** reloads the pair together. Browser decoding can introduce small playback offsets. Each preview uses the original measured file and shows its own size, DSSIM and flicker.
+
+The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording. Keep this directory and [CORPUS.md](CORPUS.md) beside the HTML when sharing the examples. The chart works without these assets. With the full local benchmark cache, all 253 GIFs are selectable. Regenerate the six bundled files with `python3 report.py --bundle-examples` after a new sweep.
+
 ## Results on 11 clips
 
 The [offline chart](REPORT.html) and [measurements](RESULTS.csv) cover 23 settings on 11 five-second videos. The [corpus notes](CORPUS.md) list the source footage, credits and time ranges. Eight development clips cover wildlife, a synthetic gradient, a fast train, surf, a sunset, a screen capture and a four-cut edit. Three additional recordings of aerial surfing, an aircraft window and a terminal stayed out of the quick optimization runs. Full runs use 100 frames per clip. The totals sum decimal MB and average per-clip errors with equal weight. Lower is better in all three columns.
@@ -111,6 +117,7 @@ python3 tests/corpus.py final-r0.5 final-r1 final-r2 final-r2.5 final-r4 final-r
 npm install --prefix work/browser playwright@1.66.1 pngjs@7
 work/browser/node_modules/.bin/playwright install firefox webkit
 TMPDIR="$PWD/work/browser" NODE_PATH="$PWD/work/browser/node_modules" node tests/browsers.cjs
+NODE_PATH="$PWD/work/browser/node_modules" node tests/report.cjs --full
 ```
 
 The release sweep passed GIF block, bounds and timing checks for 66 GIFs containing 6,600 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. Each reconstruction matched iteration 35 across all six rates. The optional `--rescore` flag also recomputes DSSIM and flicker.
