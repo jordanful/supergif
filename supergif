@@ -8,6 +8,13 @@ import subprocess as sp
 import tempfile
 
 
+def rate(value):
+    try:
+        return Fraction(value)
+    except (ValueError, TypeError, ZeroDivisionError):
+        return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
@@ -24,14 +31,21 @@ def main():
     exe = Path(__file__).resolve().parent / "target/release/supergif"
     if not exe.is_file():
         parser.error("build the encoder first with cargo build --release")
-    stream = json.loads(sp.check_output(["ffprobe", "-v", "error", "-show_streams",
-                                         "-select_streams", "v:0", "-of", "json", a.source]))["streams"][0]
+    try:
+        streams = json.loads(sp.check_output([
+            "ffprobe", "-v", "error", "-show_streams", "-select_streams", "v:0",
+            "-of", "json", a.source]))["streams"]
+    except sp.CalledProcessError:
+        parser.error("ffprobe could not read the input")
+    if not streams:
+        parser.error("input contains no video stream")
+    stream = streams[0]
     fps = a.fps
     if fps is None:
-        avg = stream.get("avg_frame_rate")
-        if avg in (None, "0/0") or Fraction(avg) not in allowed or avg != stream.get("r_frame_rate"):
+        avg = rate(stream.get("avg_frame_rate"))
+        if avg not in allowed or avg != rate(stream.get("r_frame_rate")):
             parser.error("specify --fps to choose an exact GIF rate for this source")
-        fps = int(Fraction(avg))
+        fps = int(avg)
     filters = [f"fps={fps}"]
     if a.width:
         filters.append(f"scale={a.width}:-1:flags=lanczos")

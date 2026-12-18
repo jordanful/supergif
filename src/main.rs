@@ -5,6 +5,12 @@ use color::{lab, linear_table, Palette};
 use gif::Gif;
 use std::{env, fs};
 
+// Repainting can reduce the temporal penalty. Its motion residual is
+// nonnegative, so the discount cannot exceed either of these two bounds.
+fn hold_bound(penalty: f32, change: f32) -> f32 {
+    penalty - (0.5 * penalty).min(0.24 * change / (1. + change))
+}
+
 fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     let lut = linear_table();
     let stride = 3 * w * h;
@@ -144,7 +150,9 @@ fn encode_shot(
                 } else {
                     color::distance(x, pal.cols[old as usize])
                 };
-                let index = if old != 255 && (prev[i] == p || old_err <= penalty) {
+                let index = if old != 255
+                    && (prev[i] == p || old_err <= hold_bound(penalty, change))
+                {
                     old
                 } else {
                     let (idx, d) = if x == p {
@@ -250,4 +258,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gif = encode(w, h, fps, &src, rate);
     fs::write(argv.last().unwrap(), gif)?;
     Ok(())
+}
+
+#[test]
+fn exact_motion_can_beat_the_unadjusted_hold_threshold() {
+    // The target moves to a palette entry. Holding costs 0.82 while an
+    // exact repaint costs 0.88 before the derivative discount and 0.772 after.
+    let (old_err, change, penalty) = (0.82, 0.82, 0.88);
+    assert!(old_err < penalty && old_err > hold_bound(penalty, change));
+    for cost in [0., 0.01, 0.5, 1., 10.] {
+        for delta in [0., 0.1, 1., 10., 100.] {
+            for residual in [0., 0.1, 1., 10.] {
+                let adjusted =
+                    cost + (0.24_f32 * (residual - delta) / (1. + delta)).clamp(-0.5 * cost, cost);
+                assert!(hold_bound(cost, delta) <= adjusted);
+            }
+        }
+    }
 }
