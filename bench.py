@@ -11,6 +11,8 @@ import time
 
 os.chdir(Path(__file__).resolve().parent)
 os.environ.setdefault('RAYON_NUM_THREADS', '8')
+if not shutil.which("cargo") and Path('/opt/homebrew/opt/rustup/bin/cargo').exists():
+    os.environ['PATH'] = '/opt/homebrew/opt/rustup/bin:' + os.environ['PATH']
 FF = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y']
 SCORE = 'metrics/target/release/gif-score'
 ENC = 'target/release/supergif'
@@ -98,7 +100,7 @@ def main():
     ap.add_argument('--only', help='restrict to a single clip by stem')
     ap.add_argument('--args', default='', help='extra encoder arguments, e.g. --args="--quality 90"')
     args = ap.parse_args()
-    if not args.baseline and (not args.name or Path(args.name).name != args.name):
+    if not args.baseline and (not args.name or Path(args.name).name != args.name or args.name.startswith(('ff-', 'lossy80-', 'gifski-'))):
         ap.error('provide --baseline or --name NAME')
     sources = sorted(s for s in args.samples.rglob('*') if s.is_file()
                      and s.suffix.lower()[1:] in
@@ -114,18 +116,21 @@ def main():
         rev += '*'
     mode = 'quick' if args.quick else 'full'
     for src in sources:
-        digest = hashlib.file_digest(src.open('rb'), 'sha256').hexdigest()[:12]
+        with src.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()[:12]
         root = Path('work')/mode/(src.stem+'-'+digest)
         root.mkdir(exist_ok=True, parents=True)
         w,h,n = prepare(src, root, args.quick)
         if args.baseline:
             jobs = baselines(root, w, h)
         else:
+            if not (root/'ff-256-sierra2_4a.json').exists():
+                ap.error(f'run --baseline with the same sample and resolution before scoring {src}')
             jobs = [(args.name, [ENC, w, h, 20, root/'ref.rgb', *args.args.split()])]
         basefile = root/'ff-256-sierra2_4a.json'
         log(f'\n### {mode} · {src.name} ({digest}) · {w}×{h}, {n} frames · {rev}\n')
         if args.note or args.args:
-            log(f'{args.note} {args.args}\n')
+            log(f'{args.note} {args.args}'.strip()+'\n')
         log('| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |')
         log('|:--|--:|--:|--:|--:|--:|--:|--:|')
         for name, cmd in jobs:

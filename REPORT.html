@@ -1,0 +1,82 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supergif · Rate and distortion</title>
+<style>
+body{margin:4vw auto;padding:0 4vw;max-width:1100px;color:#142838;background:#fbfbf8;font:16px/1.5 system-ui}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;letter-spacing:-.04em;margin:.2em 0}
+header{border-top:5px solid #142838;padding-top:18px}
+small{font-weight:650;letter-spacing:.12em;color:#23645c}
+.controls{display:flex;gap:18px;flex-wrap:wrap;margin:26px 0 16px}
+select{font:inherit;color:inherit;border:1px solid #a7b4bc;border-radius:6px;background:white;padding:6px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;font-weight:bold}
+svg{width:100%;font:14px system-ui;overflow:visible}
+text{fill:#405665}circle:hover,circle:focus{stroke:#101d30;stroke-width:3}
+#details{min-height:1.6em;padding:10px;background:#e6f2ed;border-left:4px solid #00786d}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:7px;border-bottom:1px solid #d7e1de;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}tr.active{background:#e6f2ed}
+</style>
+<header><small>SUPERGIF &nbsp; / &nbsp; FULL RESOLUTION &nbsp; / &nbsp; 20 FPS</small>
+<h1>Size versus visual error</h1>
+<p>Smaller files sit farther left. Lower error sits closer to the bottom. Compare individual clips to see where the ranking changes.</p></header>
+<div class="controls"><label>Source<select id="sample"></select></label>
+<label>Vertical axis<select id="metric"><option value="1">DSSIM × 1,000</option><option value="2">Static-region flicker</option></select></label></div>
+<div class="legend" id="legend"></div>
+<svg viewBox="0 0 900 405" role="img" aria-label="File size and error per encoder"></svg>
+<div id="details" aria-live="polite">Hover or focus a point for measurements.</div>
+<p>Axes use logarithmic spacing for file size and log(1 + error) for distortion. Lines connect measured size and error frontier points within each encoder. Individual dots include dominated settings. Totals use summed decimal KB and unweighted mean clip errors.</p>
+<div style="overflow:auto"><table><thead><tr><th>Setting</th><th>KB</th><th>DSSIM × 1,000</th><th>Flicker</th><th>Encode s</th></tr></thead><tbody></tbody></table></div>
+<p>Gifsicle consumes the corresponding FFmpeg GIF. Its elapsed time excludes the first encode. All timings exclude input preparation and scoring.</p>
+<script>
+const [sets,prefix]=[[["egret", {"ff-128-sierra2_4a": [11100.173, 1.9322403213857675, 3.9886286199881806, 2.039170583244413], "ff-256-bayer": [9613.49, 1.7601774561516348, 1.049167593757151, 0.671209666877985], "ff-256-none": [8564.44, 0.9151879586167944, 1.0383504951290992, 0.5123498332686722], "ff-256-sierra2_4a": [13155.348, 1.0567259054976463, 3.2897029104067754, 2.383853584062308], "ff-64-sierra2_4a": [8993.252, 3.670787989875779, 5.006843618055899, 2.033707458060235], "gifski-100": [11947.335, 1.1137035542572638, 1.8094225581907386, 1.2029159171506763], "gifski-50": [1276.338, 23.18179215562167, 1.307449749832832, 0.3062175838276744], "gifski-75": [4176.928, 8.680930326538581, 1.8669328796806408, 0.6823610421270132], "gifski-90": [7644.616, 3.7621370305732538, 2.2344155048155834, 1.079340874683112], "lossy80-128-sierra2_4a": [10735.081, 2.099174573892768, 4.013732488733872, 9.61107104178518], "lossy80-256-bayer": [9130.508, 1.9088003788545316, 1.1221165597078027, 7.848101415671408], "lossy80-256-none": [8060.555, 1.113352018942777, 1.1193753434561233, 7.353529250249267], "lossy80-256-sierra2_4a": [12559.216, 1.2446526473396746, 3.351548488453261, 10.96077312482521], "lossy80-64-sierra2_4a": [8710.325, 3.811965169653604, 5.019568599029336, 7.072475333232433], "release-r0.45": [8145.437, 0.8574125410068589, 0.801670353455809, 6.54932929109782], "release-r1": [7466.322, 1.0148047240953195, 0.7221398996184641, 6.392277458216995], "release-r2": [6454.458, 1.3749904827146664, 0.7377812120344994, 7.008017749991268], "release-r3": [5699.462, 1.7868342029958706, 0.755745900454781, 6.454685542266816], "release-r5": [4771.347, 2.6787393051056285, 0.778920708255957, 6.340304082725197], "release-r8": [3757.078, 4.469321446180243, 0.7478822898182792, 6.2636145409196615]}], ["elephant", {"ff-128-sierra2_4a": [31948.307, 2.1195709149306974, 4.4908096036957925, 4.108878333121538], "ff-256-bayer": [36291.23, 1.8832991807373212, 1.2507979836257432, 1.4630527920089662], "ff-256-none": [35554.108, 1.3764422490481842, 1.2022914844159776, 1.1496617081575096], "ff-256-sierra2_4a": [37856.261, 1.3337147476056188, 3.6504781782972504, 3.8472511251457036], "ff-64-sierra2_4a": [26094.09, 4.149896245654174, 5.723020233787286, 4.937541999854147], "gifski-100": [37447.232, 1.3286035764491055, 2.163056098981722, 1.9977440000511706], "gifski-50": [16427.744, 12.30917631139036, 2.3253256927058996, 1.3547887918539345], "gifski-75": [27550.251, 4.736883824549847, 2.4807870901257814, 2.1038146251812577], "gifski-90": [32224.25, 2.561319098795487, 2.373367344082577, 2.136263916734606], "lossy80-128-sierra2_4a": [30104.566, 2.1719484043996817, 4.5007181740764945, 13.584764916915447], "lossy80-256-bayer": [34665.433, 1.9609053700632793, 1.2969189499781166, 11.465939749963582], "lossy80-256-none": [33783.316, 1.481477349077085, 1.28860951745869, 10.851911667268723], "lossy80-256-sierra2_4a": [36023.442, 1.4250168747698644, 3.6806456692064535, 11.556050917133689], "lossy80-64-sierra2_4a": [24229.468, 4.185603854918103, 5.735663921870259, 12.421093916986138], "release-r0.45": [35259.336, 1.1396447678960797, 1.4626035803315471, 12.633085040841252], "release-r1": [34745.736, 1.1805605206099434, 1.3539944793916017, 12.057577874977142], "release-r2": [32750.994, 1.3276113147300173, 1.2426783226013112, 12.446922041941434], "release-r3": [31063.204, 1.504669512976835, 1.1767712187601063, 11.156769667286426], "release-r5": [28929.304, 1.8507361599557592, 1.120936118738257, 11.140264166984707], "release-r8": [26813.309, 2.3770551978415, 1.0676163530196177, 11.386660708114505]}], ["orbit", {"ff-128-sierra2_4a": [2435.357, 1.5278118579828726, 3.7838115310877627, 0.6570735829882324], "ff-256-bayer": [279.651, 1.4950528789363782, 0.0, 0.3604819169268012], "ff-256-none": [162.976, 3.5114590803913748, 0.0, 0.1492687091231346], "ff-256-sierra2_4a": [1953.266, 0.8969930827984518, 2.0750151756893764, 0.5751641253009439], "ff-64-sierra2_4a": [2560.777, 3.1557211751089542, 5.8294473607066, 0.6534569161012769], "gifski-100": [502.46, 0.6337465594174652, 0.6174801295832915, 0.46638183295726776], "gifski-50": [140.108, 8.608831007389073, 0.04143784401814843, 0.15853291610255837], "gifski-75": [220.246, 2.335993761749524, 0.2674325790614992, 0.16878174990415573], "gifski-90": [413.349, 1.1963303880003484, 0.6199656615662046, 0.30588041665032506], "lossy80-128-sierra2_4a": [2340.945, 1.528996199453807, 3.783798454163343, 1.699226832948625], "lossy80-256-bayer": [253.832, 1.5096493641161768, 0.05443443912141672, 0.09397854097187519], "lossy80-256-none": [130.876, 3.510508438083304, 0.0, 0.05604004207998514], "lossy80-256-sierra2_4a": [1925.118, 0.9091702055812179, 2.0745719628070494, 1.719923332799226], "lossy80-64-sierra2_4a": [2380.708, 3.1859527408702015, 5.829229880625188, 1.492674166802317], "release-r0.45": [224.739, 0.5476157354490363, 0.0, 2.8977503329515457], "release-r1": [224.077, 0.5549369878066024, 0.0, 2.6556414999067783], "release-r2": [223.11, 0.5739781640177966, 0.0, 2.8330039586871862], "release-r3": [222.521, 0.5933992385848286, 0.0, 2.7687943330965936], "release-r5": [220.73, 0.6418201970554249, 0.0, 2.733642667066306], "release-r8": [219.165, 0.7078707130190809, 0.0, 2.7527387500740588]}]], "release-r"];
+const q=s=>document.querySelector(s);
+const colors=['#00776e','#2261bd','#bf5411','#703daf'];
+const labels=['Supergif','FFmpeg','gifsicle lossy80','gifski'];
+const group=k=>k.startsWith(prefix)?0:k.startsWith('ff-')?1:k.startsWith('lossy80-')?2:3;
+const title=k=>group(k)===0?'Supergif · rate '+k.slice(prefix.length):k;
+const total={};
+for(const k in sets[0][1]){
+ if(!sets.every(s=>s[1][k]))continue;
+ total[k]=[0,1,2,3].map(j=>sets.some(s=>s[1][k][j]===null)?null:sets.reduce((sum,s)=>sum+s[1][k][j],0)/([1,2].includes(j)?sets.length:1));
+}
+sets.unshift(['All clips',total]);
+sets.forEach(([name],i)=>q('#sample').add(new Option(name,i)));
+labels.forEach((l,i)=>{const label=document.createElement('span');label.style.color=colors[i];label.textContent='● '+l;q('#legend').append(label)});
+function draw(){
+ const m=Number(q('#metric').value), entries=Object.entries(sets[Number(q('#sample').value)][1]);
+ const svg=q('svg');svg.replaceChildren();q('tbody').replaceChildren();
+ const points=entries.filter(([k,v])=>v[m]!==null);
+ if(!points.length){q('#details').textContent='No observations';return;}
+ const node=(name,attrs,text='')=>{const n=document.createElementNS('http://www.w3.org/2000/svg',name);for(const key in attrs)n.setAttribute(key,attrs[key]);n.textContent=text;svg.append(n);return n};
+ const xs=points.map(([,v])=>Math.log(v[0])),ys=points.map(([,v])=>Math.log1p(v[m]));
+ const a=Math.min(...xs)-.04,b=Math.max(...xs)+.04,c=Math.max(...ys)*1.06||1;
+ const x=v=>74+795*(Math.log(v[0])-a)/(b-a),y=v=>345-313*Math.log1p(v[m])/c;
+ for(let j=0;j<=5;j++){
+   const yy=345-313*j/5,xx=74+795*j/5;
+   node('path',{d:'M74 '+yy+'H869 M'+xx+' 32V345',stroke:'#d7e1de'});
+   node('text',{x:65,y:yy+5,'text-anchor':'end'},Math.expm1(c*j/5).toFixed(2));
+   node('text',{x:xx,y:369,'text-anchor':'middle'},Math.exp(a+(b-a)*j/5).toFixed(0));
+ }
+ node('text',{x:74,y:16},q('#metric').selectedOptions[0].text);
+ node('text',{x:470,y:397,'text-anchor':'middle'},'File size (KB)');
+ for(let g=3;g>=0;g--){
+   const groupData=points.filter(([k])=>group(k)===g).sort((a,b)=>a[1][0]-b[1][0]);
+   let low=Infinity;const line=[];
+   for(const [,v] of groupData)if(v[m]<low){line.push(x(v)+','+y(v));low=v[m];}
+   node('polyline',{points:line.join(' '),stroke:colors[g],'stroke-width':g?1.7:3,fill:'none'});
+ }
+ for(const [k,v] of entries.sort((a,b)=>group(a[0])-group(b[0])||a[1][0]-b[1][0])){
+   const row=q('tbody').insertRow(),g=group(k);
+   const cells=[title(k),...v.map((n,j)=>n===null?'—':n.toFixed(j===0?1:4))];
+   cells.forEach(t=>row.insertCell().textContent=t);row.cells[0].style.color=colors[g];
+   if(k===prefix+'1')row.className='active';
+   if(v[m]===null)continue;
+   const dot=node('circle',{cx:x(v),cy:y(v),r:g?5.5:7,fill:colors[g],stroke:'white','stroke-width':1.3,tabindex:0,'aria-label':title(k)});
+   const show=()=>q('#details').textContent=cells[0]+' · '+cells[1]+' KB · '+cells[2]+' DSSIM × 1,000 · '+cells[3]+' flicker';
+   dot.onmouseenter=dot.onfocus=row.onmouseenter=show;
+   if(k===prefix+'1')show();
+ }
+}
+q('#metric').onchange=q('#sample').onchange=draw;draw();
+</script></html>

@@ -9,7 +9,7 @@ fn main() {
     let a = fs::read(&args[3]).unwrap();
     let b = fs::read(&args[4]).unwrap();
     let step = 3 * w * h;
-    assert!(a.len() > 0 && a.len() % step == 0);
+    assert!(!a.is_empty() && a.len() % step == 0);
     assert_eq!(a.len(), b.len());
     let results: Vec<_> = (0..a.len() / step)
         .into_par_iter()
@@ -26,8 +26,10 @@ fn main() {
                 let py = &b[(i - 1) * step..i * step];
                 // Erode a near-static source mask by one pixel to exclude moving edges.
                 let mask: Vec<_> = x
-                    .chunks_exact(3)
-                    .zip(px.chunks_exact(3))
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .zip(px.as_chunks::<3>().0.iter())
                     .map(|(p, q)| (0..3).all(|c| p[c].abs_diff(q[c]) <= 3))
                     .collect();
                 for row in 1..h - 1 {
