@@ -7,11 +7,11 @@ import hashlib
 import json
 import os
 import shutil
-from urllib.parse import quote
 from pathlib import Path
+from urllib.parse import quote
 
 ap = argparse.ArgumentParser(description=__doc__)
-ap.add_argument('--prefix', default='final-r', help='Supergif run name prefix')
+ap.add_argument('--prefix', default='review-r', help='Supergif run name prefix')
 ap.add_argument('--output', type=Path, default='REPORT.html')
 ap.add_argument('--samples', type=Path, default=Path('samples'))
 ap.add_argument('--csv', type=Path, default=Path('RESULTS.csv'))
@@ -56,12 +56,13 @@ for source in sorted(args.samples.rglob('*')):
     for path in sorted(root.glob('*.json')):
         x = json.loads(path.read_text())
         name = x['name']
-        if name.startswith((args.prefix, 'prev-r', 'ff-', 'lossy80-', 'gifski-')):
+        if name.startswith((args.prefix, 'final-r', 'prev-r', 'ff-', 'lossy80-', 'gifski-')):
             points[name] = [x['bytes']/1000, x['d'], x['flicker'], x['seconds'], x['p95']]
             asset = gif_asset(root, source.stem, x)
             if asset:
                 media[name] = asset
-            encoder = '1f7144f' if name.startswith('prev-r') else x['revision']
+            encoder = ('1f7144f' if name.startswith('prev-r') else
+                       '83c3747' if name.startswith('final-r') else x['revision'])
             records.append([source.name, digest, 'holdout' if source.stem in held_out else 'development',
                             name, encoder, x['bytes'], x['d'], x['p95'], x['flicker'],
                             x['static'], x['seconds']])
@@ -119,7 +120,7 @@ a{color:#176961;text-underline-offset:3px}
 </style>
 <header><small>SUPERGIF &nbsp; / &nbsp; FULL RESOLUTION &nbsp; / &nbsp; 20 FPS</small>
 <h1>Size versus visual error</h1>
-<p>Smaller files sit farther left. Lower error sits closer to the bottom. Compare the development clips with three held-out recordings, or inspect a single clip.</p></header>
+<p>Smaller files sit farther left. Lower error sits closer to the bottom. Compare the current encoder with the earlier i20 and i44 builds, or inspect a single clip.</p></header>
 <section id="examples" aria-labelledby="example-title" hidden>
 <div class="tools">
 <h2 id="example-title">Compare GIFs</h2>
@@ -146,10 +147,10 @@ a{color:#176961;text-underline-offset:3px}
 const [sets,prefix,heldOut,credits]=__DATA__;
 const clips=sets.slice();
 const q=s=>document.querySelector(s);
-const colors=['#00776e','#2261bd','#bf5411','#703daf','#687380'];
-const labels=['Supergif','FFmpeg','gifsicle lossy80','gifski','Supergif v1'];
-const group=k=>k.startsWith(prefix)?0:k.startsWith('ff-')?1:k.startsWith('lossy80-')?2:k.startsWith('prev-r')?4:3;
-const title=k=>group(k)===0?'Supergif · rate '+k.slice(prefix.length):group(k)===4?'Supergif v1 · rate '+k.slice(6):k;
+const colors=['#00776e','#2261bd','#bf5411','#703daf','#687380','#ae3465'];
+const labels=['Supergif','FFmpeg','gifsicle lossy80','gifski','Supergif i20','Supergif i44'];
+const group=k=>k.startsWith(prefix)?0:k.startsWith('ff-')?1:k.startsWith('lossy80-')?2:k.startsWith('prev-r')?4:k.startsWith('final-r')?5:3;
+const title=k=>group(k)===0?'Supergif · rate '+k.slice(prefix.length):group(k)===4?'Supergif i20 · rate '+k.slice(6):group(k)===5?'Supergif i44 · rate '+k.slice(7):k;
 const aggregate=(label,clips)=>{
  const total={};
  for(const k in clips[0][1]){
@@ -182,7 +183,7 @@ function draw(){
  }
  node('text',{x:74,y:16},q('#metric').selectedOptions[0].text);
  node('text',{x:470,y:397,'text-anchor':'middle'},'File size (KB)');
- for(let g=4;g>=0;g--){
+ for(let g=labels.length-1;g>=0;g--){
    const groupData=points.filter(([k])=>group(k)===g).sort((a,b)=>a[1][0]-b[1][0]);
    let low=Infinity;const line=[];
    for(const [,v] of groupData)if(v[m]<low){line.push(x(v)+','+y(v));low=v[m];}

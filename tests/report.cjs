@@ -21,10 +21,10 @@ async function verify(browser, dir, full) {
   const methods = p.locator('figure select');
   const imgs = p.locator('#pair img');
   assert.equal(await p.locator('#clip option').count(), full ? 11 : 3);
-  assert.equal(await methods.first().locator('option').count(), full ? 23 : 2);
-  assert.equal(await methods.first().inputValue(), 'final-r2.5');
+  assert.equal(await methods.first().locator('option').count(), full ? 29 : 2);
+  assert.equal(await methods.first().inputValue(), 'review-r2.5');
   assert.equal(await methods.last().inputValue(), 'gifski-100');
-  assert.equal(await p.locator('svg circle').count(), 23);
+  assert.equal(await p.locator('svg circle').count(), 29);
   const first = await imgs.first().screenshot();
   await p.waitForTimeout(1150);
   assert(!first.equals(await imgs.first().screenshot()), 'example did not animate');

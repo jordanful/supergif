@@ -2,7 +2,7 @@
 
 A CPU encoder for opaque RGB video. The Rust binary implements palette learning, dithering, delta frames, GIF89a serialization and LZW using the standard library. The optional video front end uses FFmpeg to decode input. The DSSIM scorer lives in a separate crate and never runs inside the encoder.
 
-[Explore the measured rate–distortion curves](REPORT.html) · [Read the experiment log](BENCHMARKS.md)
+[Explore the measured rate–distortion curves](REPORT.html) · [Read the experiment log](BENCHMARKS.md) · [Review follow-up](REVIEW.md)
 
 ## Encode a clip
 
@@ -26,29 +26,32 @@ For interleaved 8-bit sRGB input, invoke the binary directly. Supply tightly pac
 target/release/supergif 854 480 20 input.rgb --rate 1 out.gif
 ```
 
-The encoder reads the entire clip and buffers its output. The video front end also uses a temporary RGB file. Five seconds at 854×480 and 20 fps needs about 123 MB of input storage. Use short clips. The first frame initializes an opaque canvas. Index 255 is reserved for unchanged pixels. Input alpha, HDR tone mapping and variable frame durations are outside this implementation.
+The encoder reads the entire clip and buffers its output. The video front end also uses a temporary RGB file. Five seconds at 854×480 and 20 fps needs about 123 MB of input storage. Use short clips. The first frame initializes an opaque canvas. Internally, index 255 denotes an unchanged pixel. On the wire the highest index of the active table is transparent. Input alpha, HDR tone mapping and variable frame durations are outside this implementation.
 
 ## Compare the GIFs
 
 Open [REPORT.html](REPORT.html) and choose a clip and two encoder settings. Click either GIF to see it at its native size. **Restart both** reloads the pair together. Browser decoding can introduce small playback offsets. Each preview uses the original measured file and shows its own size, DSSIM and flicker.
 
-The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording. Keep this directory and [CORPUS.md](CORPUS.md) beside the HTML when sharing the examples. The chart works without these assets. With the full local benchmark cache, all 253 GIFs are selectable. Regenerate the six bundled files with `python3 report.py --bundle-examples` after a new sweep.
+The [examples](examples/) directory contains Supergif rate 2.5 and gifski Q100 outputs for the four-cut edit, the moving grid and the Wikipedia recording. Keep this directory and [CORPUS.md](CORPUS.md) beside the HTML when sharing the examples. The chart works without these assets. With the full local benchmark cache, all 319 GIFs are selectable. Regenerate the six bundled files with `python3 report.py --bundle-examples` after a new sweep.
 
 ## Results on 11 clips
 
-The [offline chart](REPORT.html) and [measurements](RESULTS.csv) cover 23 settings on 11 five-second videos. The [corpus notes](CORPUS.md) list the source footage, credits and time ranges. Eight development clips cover wildlife, a synthetic gradient, a fast train, surf, a sunset, a screen capture and a four-cut edit. Three additional recordings of aerial surfing, an aircraft window and a terminal stayed out of the quick optimization runs. Full runs use 100 frames per clip. The totals sum decimal MB and average per-clip errors with equal weight. Lower is better in all three columns.
+The [offline chart](REPORT.html) and [measurements](RESULTS.csv) cover 29 settings on 11 five-second videos. The [corpus notes](CORPUS.md) list the source footage, credits and time ranges. Eight development clips cover wildlife, a synthetic gradient, a fast train, surf, a sunset, a screen capture and a four-cut edit. Three additional recordings of aerial surfing, an aircraft window and a terminal stayed out of the quick optimization runs. Full runs use 100 frames per clip. The totals sum decimal MB and average per-clip errors with equal weight. Lower is better in all three columns.
 
 | Method | MB | DSSIM ×1000 | Flicker |
 |:--|--:|--:|--:|
-| Supergif 0.5 | 91.97 | 0.536 | 0.890 |
-| Supergif 1 | 89.72 | 0.568 | 0.860 |
-| Supergif 2 | 84.76 | 0.642 | 0.836 |
-| Supergif 2.5 | 82.71 | 0.683 | 0.832 |
-| Supergif 4 | 77.52 | 0.814 | 0.836 |
-| Supergif 8 | 67.73 | 1.232 | 0.877 |
-| Previous 1 | 84.80 | 0.776 | 0.934 |
-| Previous 2 | 78.36 | 0.966 | 0.922 |
-| Previous 4 | 68.51 | 1.407 | 0.930 |
+| Supergif 0.5 | 88.64 | 0.551 | 0.872 |
+| Supergif 1 | 85.08 | 0.600 | 0.844 |
+| Supergif 2 | 78.55 | 0.704 | 0.831 |
+| Supergif 2.5 | 76.08 | 0.761 | 0.832 |
+| Supergif 4 | 70.04 | 0.936 | 0.843 |
+| Supergif 8 | 60.29 | 1.415 | 0.869 |
+| Pre-review 0.5 | 91.97 | 0.536 | 0.890 |
+| Pre-review 1 | 89.72 | 0.568 | 0.860 |
+| Pre-review 2 | 84.76 | 0.642 | 0.836 |
+| Pre-review 2.5 | 82.71 | 0.683 | 0.832 |
+| Pre-review 4 | 77.52 | 0.814 | 0.836 |
+| Pre-review 8 | 67.73 | 1.232 | 0.877 |
 | FFmpeg 256 / sierra2_4a | 107.24 | 0.947 | 2.458 |
 | gifsicle lossy80 on that GIF | 96.49 | 1.331 | 2.660 |
 | FFmpeg 256 / no dithering | 83.90 | 1.310 | 0.933 |
@@ -56,22 +59,22 @@ The [offline chart](REPORT.html) and [measurements](RESULTS.csv) cover 23 settin
 | gifski Q100 | 99.27 | 0.805 | 1.215 |
 | gifski Q90 | 70.47 | 2.591 | 1.465 |
 
-**Choosing a setting.** The new default spends 5.8% more bytes than the previous default and reduces mean DSSIM by 26.8%. For a tighter budget, rate 2.5 saves 2.5% against the previous default while reducing mean DSSIM by 12.0% and static-region flicker by 11.0%. Rates 2.5, 4 and 8 improve all three aggregate measurements over the previous rates 1, 2 and 4, respectively. Rate 2.5 is an extra measured point added after reviewing the first full sweep.
+**Rate selection.** On this corpus rate 2.5 beats the pre-review rate 4 in total size, DSSIM and flicker. It uses 1.9% fewer bytes and has 6.5% lower mean DSSIM and 0.5% lower flicker. At the same default setting, rate 1 uses 5.2% fewer bytes and flicker falls 1.9%, with 5.6% higher DSSIM. Rate 0.5 gives lower DSSIM than the previous default at 1.2% less total size, with 1.4% more flicker. These are measured points. The same numeric rate has different effects after the change to clip-level pricing.
 
-On the three held-out clips the default used 20.09 MB at 0.418 DSSIM ×1000 and 0.782 flicker. The corresponding results were 25.11 / 0.738 / 1.810 for FFmpeg sierra2_4a, 20.53 / 1.754 / 2.333 for its lossy80 derivative and 22.21 / 0.750 / 1.036 for gifski Q100. The previous default used 17.83 MB at 0.639 / 0.825. The sample count is too small to predict performance on arbitrary footage.
+On the three held-out clips the default used 18.87 MB at 0.433 DSSIM ×1000 and 0.772 flicker. FFmpeg sierra2_4a measured 25.11 / 0.738 / 1.810, its lossy80 derivative 20.53 / 1.754 / 2.333 and gifski Q100 22.21 / 0.750 / 1.036. These clips were excluded from short development runs. They have appeared in prior release evaluations.
 
-**Limitations.** The edited sequence and body surfing clip are larger than FFmpeg sierra2_4a at rate 1. Gifski Q100 preserved the wiki screen recording better by DSSIM. Smooth skies can show fine grain. Static-region flicker does not capture motion trails. Watch moving content at the intended size and speed before choosing a rate.
+**Limitations.** The four-cut edit is still larger than the FFmpeg sierra2_4a output at rate 1. The Wikipedia screen recording has higher DSSIM than gifski Q100. Two new palette weighting experiments made that score worse and were dropped. Smooth skies can show grain. Static-region flicker does not measure motion trails. Review moving content at its intended size and speed.
 
-In single-clip runs on this Apple silicon Mac, the default took **9.45 s** on elephant and **11.46 s** on aerial. Both are five seconds at 854×480 and 20 fps. Times include the Rust process reading RGB and writing GIF, excluding video extraction and quality scoring.
+The default took **5.38 s** on elephant and **6.49 s** on aerial in isolated runs on this Apple silicon Mac. Both are five seconds at 854×480 and 20 fps. Times include the Rust process reading RGB and writing GIF, excluding video extraction and scoring. The pre-review build took 9.45 s and 11.46 s in its original runs.
 
 ## How it works
 
 1. Detect abrupt histogram changes and accumulated color drift in Oklab. Compare the whole clip against a partition into shots, including all repeated palette bytes. The longest shot uses the global palette. Other shots can carry local tables. The two encodes run concurrently.
-2. Sample across each shot, split high-variance clusters and refine with six Lloyd passes. Share nearest-neighbor searches for exact duplicates while preserving accumulation order. A k-d tree searches the final palette after rounding to sRGB. Smooth shots receive additional lightness resolution. The transform follows [Ottosson's Oklab equations](https://bottosson.github.io/posts/oklab/).
-3. Scale the price of an update by the measured palette error. Use Oklab error diffusion predominantly in smooth areas. Consider the next frame, the change from the previous source pixel and the last reconstructed canvas. Lock exact repeats. Crop changes to one rectangle with disposal 1. Even a fully unchanged frame carries a timed transparent pixel.
+2. Use all original colors for shots with up to 255 distinct RGB values. Otherwise sample across each shot using stratified offsets, split high-variance clusters and refine with six Lloyd passes. Refill duplicate palette slots from poorly represented colors. Share nearest-neighbor searches for exact duplicates while preserving accumulation order. A k-d tree searches the final palette after rounding to sRGB. Smooth shots receive additional lightness resolution. The transform follows [Ottosson's Oklab equations](https://bottosson.github.io/posts/oklab/).
+3. Calibrate the bit price once from the whole clip. At rate zero the bit penalty is zero and the lossy phrase search is skipped. Diffuse Oklab errors in alternating directions using activity on all four sides. Consider the next frame, the change from the previous source pixel and the last reconstructed canvas. Lock exact repeats. Recompute crop bounds after refinement and use disposal 1. Even a fully unchanged frame carries a timed transparent pixel.
 4. Walk live LZW phrase extensions to score alternative symbols against the bits needed to emit the pending prefix and any required CLEAR. Compare the candidate with the original using exact fixed-limit byte counts including sub-block overhead. This is a greedy pixel search with a frame-level check. It does not solve the entire sequence optimally.
-5. Price several dictionary limits and find a shortest path through possible reset points spaced 256 pixels apart. At a reset the encoder can switch between transparent gaps, short-gap repainting, extending matching colors and full repainting without changing the displayed frame. Search up to 12,288 pixels ahead and try sparse longer spans up to 196,608 on compressible regions. Four workers can price independent spans. Only the selected path is packed.
-6. Literal pairs use a 128 KiB table with four generation bits. Long prefixes have a direct successor for transparency and a hash table for other symbols. Compute the exact bit count from the current dictionary size and the code width thresholds. The [GIF89a specification](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) defines graphic control, transparency and variable-width LZW. A NETSCAPE2.0 application extension requests continuous looping. No zero-delay tiling is used.
+5. Price several dictionary limits and find a shortest path through possible reset points spaced 256 pixels apart. At a reset the encoder can switch between transparent gaps, short-gap repainting, extending matching colors and full repainting without changing the displayed frame. Search up to 12,288 pixels ahead and try sparse longer spans up to 196,608 on compressible regions. Freeze the dictionary after saturation until the selected reset, charging twelve bits for each additional emission. A bounded worker pool handles lossless frame compression. Results are serialized in display order.
+6. Literal pairs use a 128 KiB table with four generation bits. Long prefixes have a direct successor for transparency and a hash table for other symbols. Compute the exact bit count from the current dictionary size and the code width thresholds. Rebase the selected LZW codes for compact color tables when up to 127 opaque entries suffice. The [GIF89a specification](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) defines graphic control, transparency and variable-width LZW. A NETSCAPE2.0 application extension requests continuous looping. No zero-delay tiling is used.
 
 ## Reproduce the benchmarks
 
@@ -83,14 +86,21 @@ python3 bench.py --samples samples --quick --development --baseline --jobs 4
 python3 bench.py --samples samples --quick --development --name trial --note "New candidate" --jobs 4
 python3 bench.py --samples samples --baseline --resume --jobs 3
 for r in 0.5 1 2 2.5 4 8; do
-    python3 bench.py --samples samples --name "final-r$r" --args="--rate $r" --note "Full sweep" --jobs 4
+    python3 bench.py --samples samples --name "review-r$r" --args="--rate $r" --note "Full sweep" --jobs 4
 done
-python3 report.py
+python3 report.py --bundle-examples
 ```
 
-To include the previous encoder in a fresh report, build its tracked sources separately and run it on the same cached RGB inputs.
+To include the two previous encoders in a fresh report, build their tracked sources separately and run them on the same cached RGB inputs.
 
 ```sh
+mkdir -p work/pre-review
+git archive 83c3747 Cargo.toml Cargo.lock src | tar -x -C work/pre-review
+cargo build --release --locked --manifest-path work/pre-review/Cargo.toml
+for r in 0.5 1 2 2.5 4 8; do
+    python3 -c 'import bench; bench.ENC="work/pre-review/target/release/supergif"; bench.main()' \
+        --samples samples --name "final-r$r" --args="--rate $r" --jobs 4 --note "Encoder 83c3747"
+done
 mkdir -p work/previous
 git archive 1f7144f Cargo.toml Cargo.lock src | tar -x -C work/previous
 cargo build --release --locked --manifest-path work/previous/Cargo.toml
@@ -101,7 +111,7 @@ done
 python3 report.py
 ```
 
-Each run appends measurements to [BENCHMARKS.md](BENCHMARKS.md). Use unique names to preserve previous GIFs and JSON in `work/{quick,full}/`. Commit code before measuring. An asterisk marks a dirty tree. A source hash identifies each input. Use one job for latency measurements. The default report includes all matching `final-r`, `prev-r` and baseline results from the current corpus. Use `--prefix` for another sweep. The CSV identifies `prev-r` as encoder revision `1f7144f`. Concurrent runs measure throughput and can interfere with one another's timings.
+Each run appends measurements to [BENCHMARKS.md](BENCHMARKS.md). Use unique names to preserve previous GIFs and JSON in `work/{quick,full}/`. Commit code before measuring. An asterisk marks a dirty tree. A source hash identifies each input. Use one job for latency measurements. The default report includes all matching `review-r`, `final-r`, `prev-r` and baseline results from the current corpus. Use `--prefix` for another sweep. The CSV identifies `final-r` as encoder revision `83c3747` and `prev-r` as encoder revision `1f7144f`. Concurrent runs measure throughput and can interfere with one another's timings.
 
 The FFmpeg baseline uses palettegen/paletteuse with 64, 128 and 256 entries plus Bayer and undithered 256-entry runs. Each goes through gifsicle -O3 --lossy=80. Gifski gets RGB PNGs at Q50, Q75, Q90 and Q100 with explicit dimensions.
 
@@ -112,14 +122,15 @@ The harness checks dimensions, presentation times and duration, decodes the comp
 ```sh
 cargo test
 python3 tests/format.py
+python3 tests/cli.py
 # After the full sweep, with Pillow installed for independent decoding
-python3 tests/corpus.py final-r0.5 final-r1 final-r2 final-r2.5 final-r4 final-r8 --cross-decode
+python3 tests/corpus.py review-r0.5 review-r1 review-r2 review-r2.5 review-r4 review-r8 --cross-decode
 npm install --prefix work/browser playwright@1.66.1 pngjs@7
 work/browser/node_modules/.bin/playwright install firefox webkit
 TMPDIR="$PWD/work/browser" NODE_PATH="$PWD/work/browser/node_modules" node tests/browsers.cjs
 NODE_PATH="$PWD/work/browser/node_modules" node tests/report.cjs --full
 ```
 
-The release sweep passed GIF block, bounds and timing checks for 66 GIFs containing 6,600 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. Each reconstruction matched iteration 35 across all six rates. The optional `--rescore` flag also recomputes DSSIM and flicker.
+The release sweep passed GIF structure, bounds and timing checks for 66 GIFs containing 6,600 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. The optional `--rescore` flag recomputes DSSIM and flicker.
 
-The browser test uses installed Chrome plus Playwright Firefox and WebKit. It samples the compositor for a moving marker and a static color bar. Screenshot timing is approximate. On this Mac the test observed 20.01, 20.17 and 20.65 fps respectively. Safari 27.2 decoded and visibly animated the marker in an earlier manual check. Its exact frame cadence was not measured. The tests cover selected files and browser builds, without a guarantee for every decoder or display.
+The browser test uses installed Chrome plus Playwright Firefox and WebKit. It samples a moving marker and a static color bar. Screenshot timing is approximate. The compositor test sampled 20.20, 20.07 and 20.49 fps in Chrome, Firefox and WebKit respectively. Safari cadence remains unmeasured. Safari 27.2 visibly animated the marker in an earlier manual check. Browser tests cover selected files and builds.

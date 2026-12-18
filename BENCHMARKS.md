@@ -4,9 +4,42 @@ All clips use an identical 20 fps RGB24 reference. Quick runs use up to 40 frame
 
 Apple Silicon, FFmpeg 9.1, gifsicle 1.99 (-O3 --lossy=80), gifski 1.34.0, dssim-core 3.5.1.
 
-## Iteration 45 · expanded release
+## Iteration 65 · post-review release
 
-[Interactive curves](REPORT.html) · [253 measurements](RESULTS.csv) · [Footage and holdouts](CORPUS.md) · [Reproduction](README.md)
+[Interactive report with GIFs](REPORT.html) · [319 measurements](RESULTS.csv) · [Review follow-up](REVIEW.md) · [Reproduction](README.md)
+
+The retained build `6024a26` has the same encoder sources as iteration 62 (`87f6ecc`). Pre-review is iteration 44 (`83c3747`). All eleven five-second clips are included. The chart also includes the original i20 build. Sizes are summed and mean errors are unweighted across clips. Each p95 value is the mean of the individual clip percentiles.
+
+| Method | KB | DSSIM ×1000 | Mean p95 ×1000 | Flicker |
+|:--|--:|--:|--:|--:|
+| Supergif 0.5 | 88,636.58 | 0.55065 | 0.69030 | 0.87210 |
+| Supergif 1 | 85,077.85 | 0.59978 | 0.75481 | 0.84388 |
+| Supergif 2 | 78,545.48 | 0.70432 | 0.90040 | 0.83060 |
+| Supergif 2.5 | 76,075.89 | 0.76123 | 0.98277 | 0.83192 |
+| Supergif 4 | 70,042.56 | 0.93596 | 1.21854 | 0.84327 |
+| Supergif 8 | 60,288.39 | 1.41488 | 1.84473 | 0.86942 |
+| Pre-review 0.5 | 91,966.44 | 0.53557 | 0.68973 | 0.88994 |
+| Pre-review 1 | 89,719.42 | 0.56801 | 0.72582 | 0.86015 |
+| Pre-review 2 | 84,764.32 | 0.64222 | 0.82299 | 0.83593 |
+| Pre-review 2.5 | 82,711.47 | 0.68281 | 0.87668 | 0.83163 |
+| Pre-review 4 | 77,515.07 | 0.81432 | 1.04291 | 0.83610 |
+| Pre-review 8 | 67,726.64 | 1.23221 | 1.63223 | 0.87678 |
+| FFmpeg 256 / sierra2_4a | 107,236.25 | 0.94714 | 1.35742 | 2.45814 |
+| gifsicle lossy80 on that GIF | 96,486.09 | 1.33104 | 2.24163 | 2.65998 |
+| FFmpeg 256 / no dithering | 83,899.01 | 1.31050 | 1.85030 | 0.93268 |
+| gifsicle lossy80 on undithered GIF | 75,812.27 | 1.69197 | 2.76885 | 1.24110 |
+| gifski Q100 | 99,273.84 | 0.80542 | 1.12249 | 1.21486 |
+| gifski Q90 | 70,472.75 | 2.59110 | 3.51193 | 1.46502 |
+
+**Rate selection.** On this corpus rate 2.5 beats the pre-review rate 4 in total size, DSSIM and flicker. It uses 1.9% fewer bytes and has 6.5% lower mean DSSIM and 0.5% lower flicker. At the same default setting, rate 1 uses 5.2% fewer bytes and flicker falls 1.9%, with 5.6% higher DSSIM. Rate 0.5 gives lower DSSIM than the previous default at 1.2% less total size, with 1.4% more flicker. These are measured points. The same numeric rate has different effects after the change to clip-level pricing.
+
+The default took **5.38 s** on elephant and **6.49 s** on aerial in isolated runs on this Apple silicon Mac. Both are five seconds at 854×480 and 20 fps. Times include the Rust process reading RGB and writing GIF, excluding video extraction and scoring. The pre-review build took 9.45 s and 11.46 s in its original runs.
+
+The release sweep passed GIF structure, bounds and timing checks for 66 GIFs containing 6,600 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. The compositor test sampled 20.20, 20.07 and 20.49 fps in Chrome, Firefox and WebKit respectively. Safari cadence remains unmeasured.
+
+## Historical comparison after iteration 45 · expanded release
+
+[Interactive curves](REPORT.html) · [Current measurements](RESULTS.csv) · [Footage and holdouts](CORPUS.md) · [Reproduction](README.md)
 
 The retained build `83c3747` uses the encoder from i44 after dropping the slower i45 child lists. All eleven five-second clips are included. Sizes are summed and each clip has equal weight for error and flicker. Previous refers to `1f7144f` rebuilt for the same inputs. The 2.5 setting was added after the first expanded sweep. The three held-out clips were excluded from quick tuning runs. See the report for separate results and exceptions on individual clips.
 
@@ -7196,8 +7229,684 @@ Cache exact sRGB to Oklab conversions per shot while retaining standard cube roo
 
 ### Review · decision after iteration 65
 
-i61 keeps the selected LZW phrase sequence, shrinks palettes that need at most 127 opaque slots, and translates the stored codes and widths. There was no gain on the development excerpts, but the 15-color animation saved 2,076 bytes (7.13%). The 28-frame palette change with two repeated frames saved 6,800 bytes across its ten local tables. Both fixtures passed independent decoding and retained identical RGB pixels. They are separate from the 11-clip aggregates. The 1×1 hold is 25 bytes with an eight-bit table and shorter with smaller global tables.
+i61 keeps the selected LZW phrase sequence, shrinks palettes that need at most 127 opaque slots, and translates the stored codes and widths. There was no gain on the development excerpts, but the 15-color animation saved 2,076 bytes (7.13%). The 28-frame palette change with two repeated frames saved 6,800 bytes across its ten local tables. Both fixtures passed independent decoding and retained identical RGB pixels. They are separate from the 11-clip aggregates. Recreate these inputs with `python3 tests/palette_fixtures.py` and benchmark them using `--samples work/palette-fixtures`. The 1×1 hold is 25 bytes with an eight-bit table and shorter with smaller global tables.
 
 i62 keeps a single row of costs per worker and replays the packed codes without storing a separate vector of codes. All later quick GIFs were byte-identical to i59. Against i62, the five paired timing sums changed from 2.083 s to 2.090 s for sparse hash clearing (i63), 2.051 s to 2.063 s for whole-program LTO and abort on panic (i64), and 2.047 s to 2.059 s for a separate RGB to Oklab cache (i65). None showed a convincing speed improvement. Restore i62 for release.
 
 The development result is 8,776.73 KB / 0.56937 DSSIM ×1000 / 0.84221 flicker. FFmpeg had 11,163.72 / 0.73485, lossy80 10,256.62 / 0.86841 and gifski Q100 10,446.26 / 0.92554.
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 13046.40 | -26.52% | 0.90497 | -0.78510 | 1.28724 | 1.2149 | 15.194 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 3891.32 | +2.22% | 0.34448 | -0.94698 | 0.56877 | 0.8096 | 6.646 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 7135.94 | -45.76% | 0.95962 | -0.09710 | 1.07520 | 0.7179 | 6.958 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 33355.07 | -11.89% | 1.19625 | -0.13746 | 1.32399 | 1.2837 | 14.763 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 5360.63 | -21.86% | 0.38245 | -0.12567 | 0.45344 | 1.0850 | 3.932 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 222.35 | -88.62% | 0.53387 | -0.36312 | 0.56513 | 0.0000 | 1.696 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 3770.43 | -28.79% | 0.56200 | -0.06376 | 0.72591 | 0.9542 | 5.633 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 8378.85 | -3.57% | 0.60874 | -0.67697 | 0.94723 | 1.4701 | 10.907 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 458.31 | -7.54% | 0.01129 | -0.00311 | 0.01519 | 0.0175 | 1.317 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 8925.83 | -14.94% | 0.99948 | -0.61087 | 1.17587 | 1.5336 | 5.282 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r1 | 532.74 | -39.21% | 0.09445 | -0.01080 | 0.16489 | 0.1962 | 4.468 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 11190.33 | -36.97% | 1.16738 | -0.52268 | 1.73973 | 1.1637 | 15.303 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 3574.48 | -6.11% | 0.43117 | -0.86029 | 0.79487 | 0.8558 | 6.834 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 5815.49 | -55.79% | 1.33646 | +0.27973 | 1.54267 | 0.6877 | 7.010 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 30708.26 | -18.88% | 1.43348 | +0.09976 | 1.59136 | 1.1506 | 14.859 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 4612.40 | -32.77% | 0.53423 | +0.02611 | 0.67499 | 1.1177 | 3.723 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 221.61 | -88.65% | 0.54163 | -0.35537 | 0.57937 | 0.0000 | 1.638 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 3285.39 | -37.95% | 0.72029 | +0.09453 | 0.95724 | 0.9702 | 5.382 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 7698.31 | -11.40% | 0.72123 | -0.56447 | 1.18217 | 1.5230 | 11.393 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 454.15 | -8.37% | 0.01191 | -0.00250 | 0.01540 | 0.0184 | 1.523 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 8006.14 | -23.71% | 1.37240 | -0.23795 | 1.55839 | 1.4678 | 5.918 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2.5 | 509.32 | -41.88% | 0.10332 | -0.00193 | 0.17424 | 0.1960 | 4.331 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 13983.26 | -21.24% | 0.83596 | -0.85410 | 1.20495 | 1.2853 | 15.939 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 4079.74 | +7.17% | 0.29620 | -0.99526 | 0.51082 | 0.7845 | 7.073 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 7779.51 | -40.86% | 0.85487 | -0.20186 | 0.90668 | 0.7877 | 7.628 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 33990.01 | -10.21% | 1.14039 | -0.19333 | 1.25449 | 1.3835 | 14.883 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 5662.07 | -17.47% | 0.33428 | -0.17384 | 0.38253 | 1.0807 | 3.970 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 222.82 | -88.59% | 0.53258 | -0.36441 | 0.56407 | 0.0000 | 1.859 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 3994.74 | -24.55% | 0.48951 | -0.13625 | 0.63682 | 0.9594 | 5.732 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 8622.92 | -0.76% | 0.56032 | -0.72538 | 0.83733 | 1.4594 | 11.373 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 458.06 | -7.58% | 0.01064 | -0.00377 | 0.01453 | 0.0173 | 1.405 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 9308.81 | -11.29% | 0.92252 | -0.68783 | 1.14405 | 1.6415 | 5.386 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r0.5 | 534.63 | -38.99% | 0.07988 | -0.02538 | 0.13698 | 0.1939 | 4.618 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 11688.12 | -34.17% | 1.07451 | -0.61555 | 1.57204 | 1.1688 | 15.465 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 3642.93 | -4.31% | 0.40184 | -0.88962 | 0.71188 | 0.8402 | 7.224 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 6186.01 | -52.98% | 1.20555 | +0.14883 | 1.38767 | 0.6886 | 7.012 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 31496.65 | -16.80% | 1.34671 | +0.01300 | 1.49628 | 1.1790 | 15.020 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 4828.79 | -29.61% | 0.48092 | -0.02720 | 0.58928 | 1.1045 | 3.587 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 221.94 | -88.64% | 0.53994 | -0.35706 | 0.57561 | 0.0000 | 2.074 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 3422.16 | -35.36% | 0.66866 | +0.04291 | 0.89212 | 0.9620 | 5.653 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 7825.91 | -9.93% | 0.68485 | -0.60086 | 1.09997 | 1.5034 | 11.623 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 455.51 | -8.10% | 0.01150 | -0.00290 | 0.01532 | 0.0176 | 1.569 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 8259.83 | -21.29% | 1.23175 | -0.37860 | 1.39268 | 1.4758 | 5.278 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r2 | 517.61 | -40.94% | 0.10125 | -0.00400 | 0.17151 | 0.1968 | 4.366 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 9969.54 | -43.85% | 1.48243 | -0.20763 | 2.27668 | 1.1644 | 15.210 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 3388.79 | -10.98% | 0.50134 | -0.79012 | 0.94931 | 0.8920 | 6.978 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 5045.97 | -61.64% | 1.73495 | +0.67822 | 1.99215 | 0.6944 | 6.671 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 28809.53 | -23.90% | 1.70743 | +0.37372 | 1.88852 | 1.0995 | 15.199 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 4086.26 | -40.44% | 0.67493 | +0.16681 | 0.86363 | 1.1534 | 3.408 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 220.96 | -88.69% | 0.55603 | -0.34097 | 0.60435 | 0.0000 | 1.809 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 2969.88 | -43.91% | 0.85560 | +0.22984 | 1.14578 | 0.9941 | 5.423 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 7201.29 | -17.12% | 0.83430 | -0.45141 | 1.37885 | 1.5809 | 10.570 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 437.54 | -11.73% | 0.01364 | -0.00076 | 0.01917 | 0.0199 | 1.318 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 7422.78 | -29.27% | 1.82756 | +0.21721 | 2.10627 | 1.4830 | 5.139 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r4 | 490.03 | -44.08% | 0.10737 | +0.00212 | 0.17923 | 0.1943 | 3.974 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 8133.64 | -54.19% | 2.35175 | +0.66169 | 3.70677 | 1.1900 | 14.742 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 2947.05 | -22.59% | 0.70656 | -0.58489 | 1.33185 | 0.9673 | 6.697 |
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 3910.52 | -70.27% | 2.78824 | +1.73151 | 3.12567 | 0.7042 | 6.205 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 25692.38 | -32.13% | 2.47400 | +1.14029 | 2.73741 | 1.0295 | 14.751 |
+
+### full · flight.mkv (9245ce00569b) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 3280.64 | -52.18% | 1.01342 | +0.50530 | 1.26591 | 1.2040 | 3.257 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 219.35 | -88.77% | 0.59708 | -0.29991 | 0.67404 | 0.0000 | 1.824 |
+
+### full · sunset.mkv (8f4270b88bc6) · 512×288, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 2478.67 | -53.18% | 1.20349 | +0.57773 | 1.58133 | 1.0569 | 5.035 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 6262.73 | -27.92% | 1.14571 | -0.14000 | 1.84299 | 1.6908 | 10.412 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 396.10 | -20.09% | 0.01999 | +0.00558 | 0.02781 | 0.0214 | 1.501 |
+
+### full · train.mkv (b84df1fc4045) · 270×480, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 6514.04 | -37.92% | 3.13476 | +1.52441 | 3.77740 | 1.5111 | 5.040 |
+
+### full · wiki.mkv (48934b47eba0) · 854×408, 100 frames · 6024a26
+
+Concurrent run, up to 4 clips at once.
+
+Post-review sweep using retained i62 --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-r8 | 453.27 | -48.28% | 0.12870 | +0.02345 | 0.22082 | 0.1885 | 3.698 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 6024a26
+
+Single 480p clip on retained i62 without concurrent benchmarking
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-speed | 33355.07 | -11.89% | 1.19625 | -0.13746 | 1.32399 | 1.2837 | 5.378 |
+
+### full · aerial.mkv (144ff4960e0b) · 854×480, 100 frames · 6024a26
+
+Single 480p clip on retained i62 without concurrent benchmarking
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| review-speed | 13046.40 | -26.52% | 0.90497 | -0.78510 | 1.28724 | 1.2149 | 6.491 |

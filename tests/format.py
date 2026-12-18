@@ -51,9 +51,9 @@ def run():
         def decode(path):
             return sp.check_output(['ffmpeg','-v','error','-xerror','-i',path,
                                     '-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','-'])
-        def case(w,h,fps,data,exact=True):
+        def case(w,h,fps,data,exact=True,rate=1):
             raw.write_bytes(data)
-            sp.run([ENC,str(w),str(h),str(fps),raw,gif],check=True)
+            sp.run([ENC,str(w),str(h),str(fps),raw,"--rate",str(rate),gif],check=True)
             inspect(gif,w,h,len(data)//(w*h*3),100//fps)
             sp.run(['gifsicle','--unoptimize',gif,'-o',unpacked],check=True)
             actual=decode(gif)
@@ -74,6 +74,9 @@ def run():
         for colors in [3,4,7,15,31,63,127,128]:
             palette=[bytes([v,200-v,2*v]) for v in range(colors)]
             case(160,120,20,b''.join(rng.choices(palette,k=160*120)))
+        # Exact palettes bypass the lossy pass even with a high bit price.
+        case(255,1,20,ramp + ramp[6:] + ramp[:6],rate=12)
+        case(173,121,20,random.Random(7).randbytes(3*173*121*4),False,rate=0)
         case(173,121,20,random.Random(6).randbytes(3*173*121*4),False)
         for w,h,fps in [(0,1,20),(1,1,30),(1,1,100),(65536,1,25),(1,1,0),(140,28,25)]:
             result=sp.run([ENC,str(w),str(h),str(fps),raw,gif],stderr=sp.PIPE)

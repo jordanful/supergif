@@ -215,4 +215,45 @@ mod wire {
         assert_eq!(expand(&bits.finish()), data);
         assert_eq!(expand(&adaptive(&[&data], usize::MAX).unwrap()), data);
     }
+
+    #[test]
+    fn descriptor_shrinks_after_a_transparent_phrase_extension() {
+        // Pixel 3 can continue (0, transparent). The selected rectangle now
+        // ends at pixel 2, while the old rightmost canvas value survives.
+        let mut gif = Gif::new(4, 1, &[[0; 3]; 255], 1);
+        let start = gif.bytes.len();
+        let mut canvas = [1, 1, 1, 0];
+        let mut targets = [crate::rdo::Target::default(); 4];
+        targets[1].x = [10.; 3];
+        gif.frame(
+            &[0, 255, 0, 1],
+            crate::rdo::Model {
+                colors: &[[0.; 3], [10.; 3]],
+                targets: &targets,
+                canvas: &mut canvas,
+                lambda: 0.1,
+            },
+            5,
+        );
+        let bytes = gif.finish();
+        assert_eq!(&bytes[start + 13..start + 17], &[3, 0, 1, 0]);
+        assert_eq!(canvas, [0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn transparent_successor_does_not_survive_epoch_wrap() {
+        let mut d = Dictionary::new(0);
+        d.prefix = 258;
+        d.next = 259;
+        assert!(!d.extend(255, 4096));
+        d.prefix = 258;
+        assert!(d.extend(255, 4096));
+        assert_eq!(d.prefix, 259);
+        for _ in 0..15 {
+            d.reset(0);
+        }
+        d.prefix = 258;
+        d.next = 259;
+        assert!(!d.extend(255, 4096));
+    }
 }
