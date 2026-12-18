@@ -146,6 +146,7 @@ pub struct Palette {
     pub rgb: Vec<Rgb>,
     pub tree: Tree,
     pub cols: Vec<Lab>,
+    pub noise: f32,
 }
 impl Palette {
     pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
@@ -221,10 +222,27 @@ impl Palette {
             })
             .collect();
         let cols: Vec<_> = rgb.iter().map(|p| lab(p, lut)).collect();
+        let tree = Tree::new(&cols);
+        // Estimate the distortion of quantization alone in the original
+        // (unweighted) space after rounding to displayable sRGB entries.
+        let mut errors = 0.;
+        let mut count = 0;
+        for mut x in bins
+            .iter()
+            .flat_map(|(_, points)| points)
+            .step_by(8)
+            .copied()
+        {
+            x[0] /= boost;
+            errors += tree.nearest(x).1;
+            count += 1;
+        }
+        let noise = errors / count as f32;
         Self {
             rgb,
-            tree: Tree::new(&cols),
+            tree,
             cols,
+            noise,
         }
     }
 }

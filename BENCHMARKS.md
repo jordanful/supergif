@@ -1699,3 +1699,83 @@ Pre-optimization binary from 1f7144f at rate 1
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | prev-r1 | 555.71 | -36.59% | 0.19030 | +0.08505 | 0.31894 | 0.1836 | 5.877 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 860.30 | -15.37% | 0.62485 | -0.04463 | 0.89564 | 1.1529 | 1.500 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 961.43 | -38.38% | 0.76554 | +0.04816 | 0.84115 | 0.7951 | 0.610 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 1733.59 | -11.34% | 0.93458 | -0.07506 | 0.98748 | 1.2495 | 0.708 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 73.71 | -60.09% | 0.61107 | -0.29099 | 0.63535 | 0.0367 | 0.193 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 548.30 | -44.79% | 0.80777 | +0.42721 | 0.98556 | 0.8979 | 0.536 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 678.99 | -44.85% | 0.89129 | +0.56385 | 1.18987 | 1.3908 | 0.613 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 3637.81 | -12.44% | 1.27222 | -0.54258 | 1.69788 | 1.7627 | 1.488 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 389b332
+
+Concurrent run, up to 4 clips at once.
+
+Memoize exact undiffused palette queries in a tagged RGB cache
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i23 | 32.66 | -51.98% | 0.05511 | -0.00234 | 0.14592 | 0.1214 | 0.092 |

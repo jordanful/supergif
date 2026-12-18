@@ -70,6 +70,7 @@ fn encode_shot(
 ) -> f64 {
     let lut = linear_table();
     let mut error = 0.;
+    let rate = rate * (pal.noise / 1.5).clamp(0.10, 1.0);
     let mut nearest = vec![u32::MAX; 65536];
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
