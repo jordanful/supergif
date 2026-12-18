@@ -1947,3 +1947,83 @@ The common quick set for this block contains edit, egret, elephant, orbit, sunse
 A four-second macOS sample of the original 480p encode found 1,287 leaf samples in nearest-color traversal, 998 in adaptive CLEAR search and 740 in LZW segment writing, out of about 3,400. The encoder has no external Rust dependencies. i21 skips provably redundant lookups. i22 replaces hashing for the first two symbols with an epoch-tagged direct table. i23 memoizes exact RGB queries when no diffusion offset is present. All three matched the previous eight quick GIFs byte for byte. For two alternating runs per build (old, new, new, old), the sum of per-clip means for train, elephant, orbit, wiki and sunset fell from 4.011 s to 2.725 s (1f7144f vs i23, with the machine otherwise in use).
 
 i24 and i25 tie reuse and LZW costs to the measured palette residual for each shot. Compared with the previous default at 8,526.79 KB / 0.74530 / 0.92587 flicker, i25 uses 9,111.17 KB / 0.59503 / 0.90391. The quality gain costs bytes. i24 remains a higher quality point at 9,258.77 / 0.57876. FFmpeg default gave 11,163.72 / 0.73485, lossy80 on that stream 10,256.62 / 0.86841, gifski Q100 10,446.26 / 0.92554 and Q90 7,513.39 / 2.70396.
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 960.96 | -5.46% | 0.41219 | -0.25729 | 0.67613 | 1.0851 | 1.632 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 930.98 | -40.33% | 0.81230 | +0.09492 | 0.88908 | 0.7924 | 0.586 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 1569.86 | -19.71% | 1.13426 | +0.12462 | 1.24809 | 1.2376 | 0.653 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 73.77 | -60.06% | 0.60814 | -0.29392 | 0.63175 | 0.0370 | 0.175 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 639.26 | -35.63% | 0.52869 | +0.14813 | 0.63699 | 0.8898 | 0.638 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 886.13 | -28.03% | 0.51088 | +0.18345 | 0.70944 | 1.3381 | 0.687 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 3345.28 | -19.48% | 1.49370 | -0.32110 | 1.78456 | 1.4818 | 1.259 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 98d249f
+
+Concurrent run, up to 4 clips at once.
+
+i25 at higher rate penalty for comparison with the prior default --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25r2 | 38.28 | -43.71% | 0.04101 | -0.01643 | 0.07719 | 0.1209 | 0.122 |
