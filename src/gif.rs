@@ -190,11 +190,10 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
     cost[0] = 9;
     const MAX_STEPS: usize = 48;
     // Each row holds the minimum cost to the next 48 possible boundaries.
-    // Only the final shortest path is sequential. Rows share no dictionary.
+    // Apply each row immediately. Later rows never relax an earlier node.
     // At block boundaries also price long edges across low-entropy
     // spans. Keep the same 16-bit cost limit for frozen dictionaries.
     const LONG: usize = 15;
-    let mut edges = vec![[(u16::MAX, 0); MAX_STEPS + LONG]; n];
     let length = |k: usize| {
         if k < MAX_STEPS {
             k + 1
@@ -203,7 +202,8 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
         }
     };
     let mut reached = vec![0; variants.len()];
-    for (i, row) in edges.iter_mut().enumerate() {
+    for i in 0..n {
+        let mut row = [(u16::MAX, 0u8); MAX_STEPS + LONG];
         let count = if i.is_multiple_of(MAX_STEPS) {
             MAX_STEPS + LONG
         } else {
@@ -246,8 +246,6 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
                 }
             }
         }
-    }
-    for (i, row) in edges.iter().enumerate() {
         for (k, &(bits, mask)) in row.iter().enumerate() {
             if bits == u16::MAX {
                 break;
@@ -455,6 +453,38 @@ fn depth(colors: usize) -> u8 {
     (colors + 1).next_power_of_two().ilog2().max(2) as u8
 }
 
+// Decode only code boundaries in our own eight-bit stream. No phrase
+// expansion or per-pixel storage is needed to rebase a smaller alphabet.
+fn image_codes(data: &[u8]) -> impl Iterator<Item = u16> + '_ {
+    let (mut pending, mut have, mut width, mut next) = (0u32, 0u8, 9u8, 258u16);
+    let mut input = data.iter();
+    let mut done = false;
+    std::iter::from_fn(move || {
+        if done {
+            return None;
+        }
+        while have < width {
+            pending |= (*input.next().unwrap() as u32) << have;
+            have += 8;
+        }
+        let code = (pending & ((1 << width) - 1)) as u16;
+        pending >>= width;
+        have -= width;
+        match code {
+            257 => done = true,
+            256 => {
+                next = 258;
+                width = 9;
+            }
+            _ => {
+                width = (16 - next.leading_zeros()).min(12) as u8;
+                next = (next + 1).min(4096);
+            }
+        }
+        Some(code)
+    })
+}
+
 // A permutation of the literal alphabet preserves every phrase and reset.
 // Rebase codes after mask selection so only symbols actually emitted pay
 // for palette entries. Each nonliteral shifts by the same amount as CLEAR.
@@ -466,25 +496,8 @@ fn compact(data: &[u8], local: &[u8], global: u8) -> Option<(u8, Vec<u8>, Vec<u8
     }
     let mut used = [false; 256];
     let mut count = 0usize;
-    let mut codes = Vec::new();
-    let (mut pending, mut have, mut width, mut next) = (0u32, 0u8, 9u8, 258u16);
-    let mut input = data.iter();
-    loop {
-        while have < width {
-            pending |= (*input.next().unwrap() as u32) << have;
-            have += 8;
-        }
-        let code = (pending & ((1 << width) - 1)) as u16;
-        pending >>= width;
-        have -= width;
-        codes.push(code);
-        if code == 257 {
-            break;
-        }
-        if code == 256 {
-            next = 258;
-            width = 9;
-        } else {
+    if !local.is_empty() {
+        for code in image_codes(data) {
             if code < 255 && !used[code as usize] {
                 count += 1;
                 if count >= 128 {
@@ -492,8 +505,6 @@ fn compact(data: &[u8], local: &[u8], global: u8) -> Option<(u8, Vec<u8>, Vec<u8
                 }
                 used[code as usize] = true;
             }
-            width = (16 - next.leading_zeros()).min(12) as u8;
-            next = (next + 1).min(4096);
         }
     }
     let bits = if local.is_empty() {
@@ -519,9 +530,9 @@ fn compact(data: &[u8], local: &[u8], global: u8) -> Option<(u8, Vec<u8>, Vec<u8
         pending: 0,
         used: 0,
     };
-    next = clear + 2;
-    width = bits + 1;
-    for code in codes {
+    let mut next = clear + 2;
+    let mut width = bits + 1;
+    for code in image_codes(data) {
         let wire = if code < 256 {
             map[code as usize]
         } else {

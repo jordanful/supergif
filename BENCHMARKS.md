@@ -6719,3 +6719,157 @@ Follow available LZW continuations through unchanged pixels using an equivalent 
 i56 through i58 preserved all eight i54 GIFs byte for byte. Five paired, alternating timings (two encodes per build on train, elephant, orbit, wiki and sunset) summed to 3.268 s before and after i56. i57 changed 3.246 s to 3.248 s. The smaller nodes and reduced clearing and allocation work remain for their lower memory costs. i58 moves the lossless pass to persistent workers with bounded outstanding rectangles and ordered results. This reduced the paired sum from 3.220 to 1.930 s. i59 charges each emission after dictionary saturation 12 bits and lets the segmented optimizer defer CLEAR. This saved 7,227 bytes without changing a decoded pixel. Rejected the extra dictionary-aware repaint mask i60 because it gained only 124 bytes and increased elapsed time.
 
 i59 totaled 8,776.73 KB / 0.56937 DSSIM ×1000 / 0.84221 flicker on the short clips. FFmpeg had 11,163.72 / 0.73485, lossy80 10,256.62 / 0.86841 and gifski Q100 10,446.26 / 0.92554.
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 930.15 | -8.49% | 0.38077 | -0.28871 | 0.62409 | 1.0430 | 0.994 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 960.22 | -38.45% | 0.69771 | -0.01967 | 0.75629 | 0.7893 | 0.640 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 1635.10 | -16.37% | 0.94065 | -0.06899 | 1.00415 | 1.2244 | 0.970 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 72.18 | -60.92% | 0.57218 | -0.32987 | 0.58964 | 0.0480 | 0.202 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 668.04 | -32.73% | 0.42105 | +0.04049 | 0.49477 | 0.8641 | 0.577 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 909.65 | -26.12% | 0.42821 | +0.10077 | 0.59525 | 1.2908 | 0.569 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 3563.95 | -14.22% | 1.08049 | -0.73430 | 1.24832 | 1.3655 | 1.202 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · a61fbc9
+
+Concurrent run, up to 4 clips at once.
+
+Remap selected LZW phrases into compact local and low-color global palettes without changing parsing
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i61 | 37.45 | -44.94% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.093 |
+
+### full · palette-cut.mkv (239ffa5836a0) · 224×120, 28 frames · a61fbc9
+
+Concurrent run, up to 2 clips at once.
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| ff-256-sierra2_4a | 621.54 | +0.00% | 0.23553 | +0.00000 | 0.30720 | 0.0000 | 0.048 |
+| lossy80-256-sierra2_4a | 613.98 | -1.22% | 0.23849 | +0.00296 | 0.30720 | 0.0000 | 0.121 |
+| ff-128-sierra2_4a | 566.30 | -8.89% | 0.98322 | +0.74768 | 1.32916 | 0.0000 | 0.079 |
+| lossy80-128-sierra2_4a | 548.89 | -11.69% | 0.98369 | +0.74815 | 1.33136 | 0.0000 | 0.192 |
+| ff-64-sierra2_4a | 440.64 | -29.10% | 1.99255 | +1.75702 | 2.41979 | 0.0000 | 0.081 |
+| lossy80-64-sierra2_4a | 416.49 | -32.99% | 1.99255 | +1.75702 | 2.41979 | 0.0000 | 0.201 |
+| ff-256-bayer | 682.02 | +9.73% | 0.51841 | +0.28288 | 0.56154 | 0.0000 | 0.029 |
+| lossy80-256-bayer | 659.72 | +6.14% | 0.52148 | +0.28595 | 0.56154 | 0.0000 | 0.141 |
+| ff-256-none | 620.87 | -0.11% | 0.16968 | -0.06585 | 0.30720 | 0.0000 | 0.028 |
+| lossy80-256-none | 613.50 | -1.29% | 0.17277 | -0.06276 | 0.30720 | 0.0000 | 0.119 |
+| gifski-90 | 633.02 | +1.85% | 0.42461 | +0.18908 | 1.75353 | 3.1915 | 0.059 |
+| gifski-75 | 605.55 | -2.57% | 1.65977 | +1.42424 | 6.12911 | 5.0441 | 0.055 |
+| gifski-50 | 384.59 | -38.12% | 11.06613 | +10.83060 | 28.20315 | 9.3116 | 0.056 |
+| gifski-100 | 647.61 | +4.20% | 0.00864 | -0.22690 | 0.01690 | 0.0000 | 0.052 |
+
+### full · tiles.mkv (ef9d7a53715d) · 224×120, 12 frames · a61fbc9
+
+Concurrent run, up to 2 clips at once.
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| ff-256-sierra2_4a | 29.11 | +0.00% | 0.00000 | +0.00000 | 0.00000 | — | 0.026 |
+| lossy80-256-sierra2_4a | 27.03 | -7.13% | 0.00000 | +0.00000 | 0.00000 | — | 0.009 |
+| ff-128-sierra2_4a | 29.11 | +0.00% | 0.00000 | +0.00000 | 0.00000 | — | 0.025 |
+| lossy80-128-sierra2_4a | 27.03 | -7.13% | 0.00000 | +0.00000 | 0.00000 | — | 0.008 |
+| ff-64-sierra2_4a | 29.11 | +0.00% | 0.00000 | +0.00000 | 0.00000 | — | 0.026 |
+| lossy80-64-sierra2_4a | 27.03 | -7.13% | 0.00000 | +0.00000 | 0.00000 | — | 0.008 |
+| ff-256-bayer | 41.60 | +42.90% | 1.39870 | +1.39870 | 1.41586 | — | 0.028 |
+| lossy80-256-bayer | 38.75 | +33.12% | 1.39870 | +1.39870 | 1.41586 | — | 0.011 |
+| ff-256-none | 29.11 | +0.00% | 0.00000 | +0.00000 | 0.00000 | — | 0.023 |
+| lossy80-256-none | 27.03 | -7.13% | 0.00000 | +0.00000 | 0.00000 | — | 0.008 |
+| gifski-90 | 29.94 | +2.86% | 0.06100 | +0.06100 | 0.07795 | — | 0.024 |
+| gifski-75 | 34.13 | +17.26% | 0.15605 | +0.15605 | 0.27624 | — | 0.022 |
+| gifski-50 | 27.61 | -5.14% | 14.18231 | +14.18231 | 20.45464 | — | 0.023 |
+| gifski-100 | 27.58 | -5.26% | 0.00000 | +0.00000 | 0.00000 | — | 0.021 |
+
+### full · palette-cut.mkv (239ffa5836a0) · 224×120, 28 frames · a61fbc9
+
+Palette and temporal hold fixtures on i59
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| compact59 | 538.89 | -13.30% | 0.00899 | -0.22654 | 0.01611 | 0.0000 | 0.124 |
+
+### full · tiles.mkv (ef9d7a53715d) · 224×120, 12 frames · a61fbc9
+
+Palette and temporal hold fixtures on i59
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| compact59 | 29.11 | +0.00% | 0.00000 | +0.00000 | 0.00000 | — | 0.015 |
+
+### full · palette-cut.mkv (239ffa5836a0) · 224×120, 28 frames · a61fbc9
+
+Palette and temporal hold fixtures on i61
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| compact61 | 532.09 | -14.39% | 0.00899 | -0.22654 | 0.01611 | 0.0000 | 0.122 |
+
+### full · tiles.mkv (ef9d7a53715d) · 224×120, 12 frames · a61fbc9
+
+Palette and temporal hold fixtures on i61
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| compact61 | 27.03 | -7.13% | 0.00000 | +0.00000 | 0.00000 | — | 0.015 |
