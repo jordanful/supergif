@@ -20,6 +20,11 @@ execFileSync("target/release/supergif", ["120","80","20",dir+"/clock.rgb",dir+"/
 const gif = fs.readFileSync(dir+"/clock.gif").toString("base64");
 
 async function check(engine, options) {
+  if (engine===firefox) {
+    const home = require("node:path").resolve(dir,"test-home");
+    fs.mkdirSync(home+"/Library/Application Support/Firefox/Profiles", {recursive:true});
+    options.env={...process.env, HOME:home, CFFIXED_USER_HOME:home};
+  }
   const browser = await engine.launch(options);
   try {
     const page = await browser.newPage({viewport:{width:120,height:80}});
