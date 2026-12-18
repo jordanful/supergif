@@ -2751,3 +2751,87 @@ Detect cumulative palette drift across a pan and give the longest shot the globa
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i34 | 43.99 | -35.32% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.180 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 1030.93 | +1.42% | 0.31623 | -0.35325 | 0.48629 | 1.0075 | 1.536 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 1048.90 | -32.77% | 0.64378 | -0.07360 | 0.67947 | 0.8221 | 0.593 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 1740.98 | -10.96% | 0.90585 | -0.10379 | 0.95586 | 1.1975 | 0.663 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 74.32 | -59.76% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.198 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 686.62 | -30.86% | 0.42085 | +0.04029 | 0.50345 | 0.8720 | 0.620 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 945.13 | -23.24% | 0.42318 | +0.09574 | 0.57872 | 1.2963 | 0.703 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 3643.58 | -12.31% | 1.10226 | -0.71253 | 1.43505 | 1.5148 | 2.242 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 661f038
+
+Concurrent run, up to 4 clips at once.
+
+Try gradual shot shifts at 25 percent total variation while preserving first-shot priority on ties
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i35 | 43.99 | -35.32% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.175 |
+
+### Extended set · decision after iteration 35
+
+i31 and i32 reproduce i29 exactly on all eight quick clips. Parallel segment pricing and postponing packing until the winning encode reduced the sum of five paired single-clip mean times from 3.641 s to 2.500 s (i30 vs i32, train, elephant, orbit, wiki and sunset, two runs each in ABBA order). i33 trades some spatial fidelity for lower flicker. i34 did not change the quick results. i35 detects color drift earlier and gives the longest shot the global table. On the train its DSSIM ×1000 fell from 1.31020 to 1.10226 for 2.18% more bytes. i35 gave 9,214.46 KB / 0.55616 / 0.85835 across development, versus 11,163.72 / 0.73485 for FFmpeg, 10,256.62 / 0.86841 for lossy80, 10,446.26 / 0.92554 for gifski Q100, and 7,513.39 / 2.70396 for Q90.
