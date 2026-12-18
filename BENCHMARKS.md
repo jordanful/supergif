@@ -461,3 +461,27 @@ Full resolution operating point --rate 4
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | v10-r4 | 223.40 | -88.56% | 0.69554 | -0.20146 | 0.77151 | 0.0000 | 2.655 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 7e525fa
+
+Reduce dither shimmer by testing near-static reuse against the undiffused target 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i11 | 978.38 | -37.29% | 0.74449 | +0.02711 | 0.81505 | 0.8022 | 0.750 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 7e525fa
+
+Reduce dither shimmer by testing near-static reuse against the undiffused target 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i11 | 1735.29 | -11.25% | 0.94405 | -0.06559 | 1.00947 | 1.3102 | 0.711 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 7e525fa
+
+Reduce dither shimmer by testing near-static reuse against the undiffused target 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i11 | 73.30 | -60.32% | 0.64591 | -0.25614 | 0.67216 | 0.0326 | 0.430 |

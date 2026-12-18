@@ -17,52 +17,138 @@ impl Bits {
     }
 }
 
-fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
-    let mut bits = Bits {
-        data: Vec::new(),
-        pending: 0,
-        used: 0,
-    };
-    let mut table = [0u32; 8192];
-    let mut width = 9;
-    let mut next = 258;
-    bits.put(256, width);
-    let mut prefix = pixels[0] as u16;
-    for &x in &pixels[1..] {
-        let key = (prefix as u32) << 8 | x as u32;
+impl Bits {
+    fn start() -> Self {
+        let mut bits = Self {
+            data: Vec::new(),
+            pending: 0,
+            used: 0,
+        };
+        bits.put(256, 9);
+        bits
+    }
+    fn finish(mut self) -> Vec<u8> {
+        if self.used != 0 {
+            self.data.push(self.pending as u8);
+        }
+        self.data
+    }
+}
+
+struct Dictionary {
+    table: [u32; 8192],
+    width: u8,
+    next: u16,
+    prefix: u16,
+}
+impl Dictionary {
+    fn new(x: u8) -> Self {
+        Self {
+            table: [0; 8192],
+            width: 9,
+            next: 258,
+            prefix: x as u16,
+        }
+    }
+    fn after_emit(&self) -> u8 {
+        self.width + u8::from(self.next == 1 << self.width && self.width < 12)
+    }
+    // Return false when adding this symbol requires emitting the old prefix.
+    #[inline]
+    fn extend(&mut self, x: u8, limit: u16) -> bool {
+        let key = (self.prefix as u32) << 8 | x as u32;
         let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
-        while table[i] != 0 && table[i] >> 12 != key {
+        while self.table[i] != 0 && self.table[i] >> 12 != key {
             i = (i + 1) & 8191;
         }
-        if table[i] != 0 {
-            prefix = (table[i] & 4095) as u16;
-            continue;
+        if self.table[i] != 0 {
+            self.prefix = (self.table[i] & 4095) as u16;
+            return true;
         }
-        bits.put(prefix, width);
-        // The decoder inserts one entry behind the encoder.
-        if next == 1 << width && width < 12 {
-            width += 1;
+        self.width = self.after_emit();
+        if self.next < limit {
+            self.table[i] = (key << 12) | self.next as u32;
+            self.next += 1;
         }
-        if next < limit {
-            table[i] = (key << 12) | next as u32;
-            next += 1;
-        } else {
-            bits.put(256, width);
-            width = 9;
-            next = 258;
-            table.fill(0);
+        self.prefix = x as u16;
+        false
+    }
+}
+
+fn write_segment(bits: &mut Bits, pixels: &[u8], limit: u16, terminator: u16) {
+    let mut dict = Dictionary::new(pixels[0]);
+    for &x in &pixels[1..] {
+        let (prefix, width, full) = (dict.prefix, dict.width, dict.next == limit);
+        if !dict.extend(x, limit) {
+            bits.put(prefix, width);
+            if full {
+                bits.put(256, dict.width);
+                dict = Dictionary::new(x);
+            }
         }
-        prefix = x as u16;
     }
-    bits.put(prefix, width);
-    if next == 1 << width && width < 12 {
-        width += 1;
+    bits.put(dict.prefix, dict.width);
+    bits.put(terminator, dict.after_emit());
+}
+
+fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
+    let mut bits = Bits::start();
+    write_segment(&mut bits, pixels, limit, 257);
+    bits.finish()
+}
+
+// Each edge starts with an empty dictionary. Include the cost of flushing
+// the pending phrase and CLEAR (or EOI) at the destination, without padding.
+fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
+    const STEP: usize = 1024;
+    let n = pixels.len().div_ceil(STEP);
+    let mut cost = vec![usize::MAX; n + 1];
+    let mut from = vec![0; n + 1];
+    cost[0] = 9;
+    for i in 0..n {
+        let mut dict = Dictionary::new(pixels[i * STEP]);
+        let mut used = cost[i];
+        let mut pos = i * STEP + 1;
+        'edge: for j in i + 1..=n.min(i + 12) {
+            let end = (j * STEP).min(pixels.len());
+            for &x in &pixels[pos..end] {
+                let (width, full) = (dict.width, dict.next == 4096);
+                if !dict.extend(x, 4096) {
+                    if full {
+                        break 'edge;
+                    }
+                    used += width as usize;
+                }
+            }
+            pos = end;
+            let total = used + (dict.width + dict.after_emit()) as usize;
+            if total < cost[j] {
+                cost[j] = total;
+                from[j] = i;
+            }
+        }
     }
-    bits.put(257, width);
-    if bits.used != 0 {
-        bits.data.push(bits.pending as u8);
+    if cost[n].div_ceil(8) >= best.len() {
+        return;
     }
-    bits.data
+    let mut segments = Vec::new();
+    let mut end = n;
+    while end > 0 {
+        let start = from[end];
+        segments.push((start * STEP, (end * STEP).min(pixels.len())));
+        end = start;
+    }
+    let mut bits = Bits::start();
+    for (start, end) in segments.into_iter().rev() {
+        write_segment(
+            &mut bits,
+            &pixels[start..end],
+            4096,
+            if end == pixels.len() { 257 } else { 256 },
+        );
+    }
+    *best = bits.finish();
+    debug_assert_eq!(best.len(), cost[n].div_ceil(8));
 }
 
 pub struct Gif {
@@ -141,15 +227,17 @@ impl Gif {
         }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
         if skipped != 0 && skipped * 2 < rect.len() {
-            rect.clear();
+            let mut opaque = Vec::with_capacity(rect.len());
             for y in t..b {
-                rect.extend_from_slice(&model.canvas[y * w + l..y * w + r]);
+                opaque.extend_from_slice(&model.canvas[y * w + l..y * w + r]);
             }
-            let flat = compress(&rect);
+            let flat = compress(&opaque);
             if flat.len() < encoded.len() {
                 encoded = flat;
+                rect = opaque;
             }
         }
+        adaptive(&rect, &mut encoded);
         for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);
