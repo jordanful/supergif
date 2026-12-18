@@ -140,6 +140,14 @@ fn encode_shot(
                 } else {
                     pal.tree.nearest(x)
                 };
+                if old != 255 {
+                    // Holding has zero displayed motion. Repainting changes it
+                    // by the palette step. Compare both to source motion.
+                    let prior = pal.cols[old as usize];
+                    let ideal = std::array::from_fn(|k| prior[k] + p[k] - prev[i][k]);
+                    let extra = color::distance(ideal, pal.cols[idx as usize]) - change;
+                    penalty += (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
+                }
                 if old != 255
                     && (old_err <= d + penalty
                         || (change < 0.3
