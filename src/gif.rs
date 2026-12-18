@@ -140,13 +140,14 @@ fn write_segment(
     pixels: &[u8],
     limit: u16,
     terminator: u16,
+    defer: bool,
 ) {
     dict.reset(pixels[0]);
     for &x in &pixels[1..] {
         let (prefix, width, full) = (dict.prefix, dict.width(), dict.next == limit);
         if !dict.extend(x, limit) {
             bits.put(prefix, width);
-            if full {
+            if full && !defer {
                 bits.put(256, dict.after_emit());
                 dict.reset(x);
             }
@@ -157,9 +158,17 @@ fn write_segment(
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
     let mut bits = Bits::start();
-    write_segment(&mut bits, &mut Dictionary::new(0), pixels, limit, 257);
+    write_segment(
+        &mut bits,
+        &mut Dictionary::new(0),
+        pixels,
+        limit,
+        257,
+        false,
+    );
     bits.finish()
 }
 
@@ -168,6 +177,7 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 // Mask variants must all produce the same displayed colors. A reset is a
 // legal splice point: neither the dictionary nor the bit width crosses it.
 #[cfg(test)]
+#[allow(dead_code)]
 fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     adaptive_with(&mut Dictionary::new(0), variants, bound)
 }
@@ -182,9 +192,8 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
     // Each row holds the minimum cost to the next 48 possible boundaries.
     // Only the final shortest path is sequential. Rows share no dictionary.
     // At block boundaries also price long edges across low-entropy
-    // spans. No extra work once an ordinary dictionary has filled.
+    // spans. Keep the same 16-bit cost limit for frozen dictionaries.
     const LONG: usize = 15;
-    type Row = [(u16, u8); MAX_STEPS + LONG];
     let mut edges = vec![[(u16::MAX, 0); MAX_STEPS + LONG]; n];
     let length = |k: usize| {
         if k < MAX_STEPS {
@@ -212,6 +221,7 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
             }
             reached[mask] = len.min((i + length(count - 1)) * STEP);
             dict.reset(pixels[i * STEP]);
+            let mut frozen = 0usize;
             let mut pos = i * STEP + 1;
             'edge: for (delta, edge) in row.iter_mut().take(count).enumerate() {
                 if pos >= len && delta != 0 {
@@ -221,12 +231,15 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
                 for (offset, &x) in pixels[pos..end].iter().enumerate() {
                     let full = dict.next == 4096;
                     if !dict.extend(x, 4096) && full {
-                        reached[mask] = pos + offset + 1;
-                        break 'edge;
+                        frozen += 12;
+                        if frozen + dict.segment_bits() >= u16::MAX as usize {
+                            reached[mask] = pos + offset + 1;
+                            break 'edge;
+                        }
                     }
                 }
                 pos = end;
-                let bits = dict.segment_bits();
+                let bits = dict.segment_bits() + frozen;
                 debug_assert!(bits < u16::MAX as usize);
                 if bits < edge.0 as usize {
                     *edge = (bits as u16, mask as u8);
@@ -266,6 +279,7 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
             &pixels[start..end],
             4096,
             if end == pixels.len() { 257 } else { 256 },
+            true,
         );
     }
     let stream = bits.finish();
@@ -316,7 +330,7 @@ impl Plan {
     fn materialize(self, dict: &mut Dictionary, variants: &[&[u8]]) -> Vec<u8> {
         adaptive_with(dict, variants, self.bytes).unwrap_or_else(|| {
             let mut bits = Bits::start();
-            write_segment(&mut bits, dict, variants[self.mask], self.limit, 257);
+            write_segment(&mut bits, dict, variants[self.mask], self.limit, 257, false);
             let data = bits.finish();
             debug_assert_eq!(data.len(), self.bytes);
             data

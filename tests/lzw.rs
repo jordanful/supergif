@@ -198,4 +198,21 @@ mod wire {
         assert_eq!(r.positions(4).collect::<Vec<_>>(), [5, 6]);
         assert_eq!(r.copy(&mask, 4), [2, 1]);
     }
+
+    #[test]
+    fn frozen_dictionary_roundtrip() {
+        let mut state = 51515u32;
+        let data: Vec<_> = (0..16000)
+            .map(|_| {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                (state >> 24) as u8
+            })
+            .collect();
+        let mut bits = Bits::start();
+        let mut dict = Dictionary::new(0);
+        write_segment(&mut bits, &mut dict, &data, 4096, 257, true);
+        assert_eq!(dict.next, 4096);
+        assert_eq!(expand(&bits.finish()), data);
+        assert_eq!(expand(&adaptive(&[&data], usize::MAX).unwrap()), data);
+    }
 }

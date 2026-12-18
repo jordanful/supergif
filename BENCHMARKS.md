@@ -6473,3 +6473,83 @@ Compact k-d nodes, seed the search with the canvas bound and omit unused Lloyd m
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i57 | 37.49 | -44.88% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.167 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 931.93 | -8.32% | 0.38077 | -0.28871 | 0.62409 | 1.0430 | 0.877 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 960.76 | -38.42% | 0.69771 | -0.01967 | 0.75629 | 0.7893 | 0.669 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 1635.10 | -16.37% | 0.94065 | -0.06899 | 1.00415 | 1.2244 | 0.786 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 72.18 | -60.92% | 0.57218 | -0.32987 | 0.58964 | 0.0480 | 0.265 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 668.12 | -32.72% | 0.42105 | +0.04049 | 0.49477 | 0.8641 | 0.479 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 911.96 | -25.93% | 0.42821 | +0.10077 | 0.59525 | 1.2908 | 0.608 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 3566.43 | -14.16% | 1.08049 | -0.73430 | 1.24832 | 1.3655 | 1.166 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 542ae30
+
+Concurrent run, up to 4 clips at once.
+
+Pipeline finalized frames into a bounded persistent lossless compression pool with ordered emission
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i58 | 37.49 | -44.88% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.114 |
