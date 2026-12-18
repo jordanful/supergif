@@ -42,6 +42,8 @@ impl Bits {
 }
 
 struct Dictionary {
+    dirty: [u16; 1024],
+    used: usize,
     table: [u32; 8192],
     transparent: [u16; 4096],
     pairs: Vec<u16>,
@@ -52,6 +54,8 @@ struct Dictionary {
 impl Dictionary {
     fn new(x: u8) -> Self {
         Self {
+            dirty: [0; 1024],
+            used: 0,
             table: [0; 8192],
             transparent: [0; 4096],
             pairs: vec![0; 65536],
@@ -67,7 +71,14 @@ impl Dictionary {
             self.transparent.fill(0);
             self.epoch = 4096;
         }
-        self.table.fill(0);
+        if self.used == self.dirty.len() {
+            self.table.fill(0);
+        } else {
+            for &index in &self.dirty[..self.used] {
+                self.table[index as usize] = 0;
+            }
+        }
+        self.used = 0;
 
         self.next = 258;
         self.prefix = x as u16;
@@ -122,6 +133,10 @@ impl Dictionary {
                 return true;
             }
             if self.next < limit {
+                if self.used < self.dirty.len() {
+                    self.dirty[self.used] = i as u16;
+                    self.used += 1;
+                }
                 self.table[i] = (key << 12) | self.next as u32;
             }
         }
