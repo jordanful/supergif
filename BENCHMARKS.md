@@ -6313,3 +6313,83 @@ i50 shrank the edit from 4,108 to 3,454 KB between rates 0.5 and 4, compared wit
 i51 kept the same eight measured scores and made low-color fixtures exact, including a single rare blue pixel. On full wiki, square-root sampling (i52) gave 483 KB / 0.16669 against i51 at 557 KB / 0.09299. Pinning frequent colors with extra lightness weight (i53) yielded 565 KB / 0.10288. Rejected both. Serpentine diffusion with four-neighbor activity (i54) gave 533 KB / 0.09445. Principal axes (i55) increased aggregate bytes and DSSIM for a small flicker benefit. Keep i54 as the comparison point for lossless work.
 
 i54 totaled 8,783.96 KB / 0.56937 DSSIM ×1000 / 0.84221 flicker across the eight development excerpts. FFmpeg had 11,163.72 / 0.73485, lossy80 10,256.62 / 0.86841 and gifski Q100 10,446.26 / 0.92554.
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 931.93 | -8.32% | 0.38077 | -0.28871 | 0.62409 | 1.0430 | 1.097 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 960.76 | -38.42% | 0.69771 | -0.01967 | 0.75629 | 0.7893 | 0.826 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 1635.10 | -16.37% | 0.94065 | -0.06899 | 1.00415 | 1.2244 | 0.924 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 72.18 | -60.92% | 0.57218 | -0.32987 | 0.58964 | 0.0480 | 0.186 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 668.12 | -32.72% | 0.42105 | +0.04049 | 0.49477 | 0.8641 | 0.932 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 911.96 | -25.93% | 0.42821 | +0.10077 | 0.59525 | 1.2908 | 0.955 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 3566.43 | -14.16% | 1.08049 | -0.73430 | 1.24832 | 1.3655 | 1.738 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 5fb4a86
+
+Concurrent run, up to 4 clips at once.
+
+Reuse packing dictionary, tag transparent transitions and skip masks equal through the first failed extension
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i56 | 37.49 | -44.88% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.191 |

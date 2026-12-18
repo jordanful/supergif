@@ -184,12 +184,12 @@ fn encode_shot(
                                 let idx = *cell as u8;
                                 (idx, color::distance(p, pal.cols[idx as usize]))
                             } else {
-                                let pair = pal.tree.nearest(x);
+                                let pair = pal.tree.nearest_bounded(x, old_err);
                                 *cell = (key << 8) | pair.0 as u32;
                                 pair
                             }
                         } else {
-                            pal.tree.nearest(x)
+                            pal.tree.nearest_bounded(x, old_err)
                         };
                         if old != 255 {
                             // Holding has zero displayed motion. Repainting changes it

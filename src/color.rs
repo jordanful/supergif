@@ -48,7 +48,7 @@ pub fn distance(a: Lab, b: Lab) -> f32 {
 }
 
 struct Node {
-    axis: usize,
+    axis: u8,
     index: u8,
     color: Lab,
 }
@@ -72,7 +72,7 @@ impl Tree {
         let (l, m, r) = nodes.select_nth_unstable_by(nodes.len() / 2, |a, b| {
             a.color[axis].total_cmp(&b.color[axis])
         });
-        m.axis = axis;
+        m.axis = axis as u8;
         Self::split(l);
         Self::split(r);
     }
@@ -90,6 +90,11 @@ impl Tree {
         Self(nodes)
     }
     pub fn nearest(&self, x: Lab) -> (u8, f32) {
+        self.nearest_bounded(x, f32::INFINITY)
+    }
+    // The bound must be an actual candidate distance. Start one ULP
+    // above it so nearest-color ties retain the regular traversal order.
+    pub fn nearest_bounded(&self, x: Lab, bound: f32) -> (u8, f32) {
         fn visit(nodes: &[Node], x: Lab, best: &mut (u8, f32)) {
             if nodes.is_empty() {
                 return;
@@ -100,7 +105,7 @@ impl Tree {
             if d < best.1 {
                 *best = (mid.index, d);
             }
-            let delta = x[mid.axis] - mid.color[mid.axis];
+            let delta = x[mid.axis as usize] - mid.color[mid.axis as usize];
             let (near, far) = if delta < 0. {
                 (left, right)
             } else {
@@ -111,7 +116,7 @@ impl Tree {
                 visit(far, x, best);
             }
         }
-        let mut best = (0, f32::MAX);
+        let mut best = (0, bound.next_up());
         visit(&self.0, x, &mut best);
         best
     }
@@ -248,7 +253,11 @@ impl Palette {
             let mut sums = vec![Bucket::default(); cols.len()];
             let nearest: Vec<_> = unique.iter().map(|&p| tree.nearest(p).0).collect();
             for &i in &ids {
-                sums[nearest[i] as usize].add(unique[i]);
+                let b = &mut sums[nearest[i] as usize];
+                for (s, x) in b.sum.iter_mut().zip(unique[i]) {
+                    *s += x as f64;
+                }
+                b.n += 1;
             }
             let mut worst = Vec::new();
             if sums.iter().any(|b| b.n == 0) {
@@ -342,4 +351,20 @@ fn samples_cover_columns_and_tail() {
     assert!(samples(1024, 256)
         .zip(samples(1024, 256))
         .all(|(x, y)| x == y));
+}
+
+#[test]
+fn bounded_nearest_preserves_ties() {
+    assert_eq!(std::mem::size_of::<Node>(), 16);
+    let colors: Vec<_> = (0..255)
+        .map(|i| [(i % 7) as f32, (i % 11) as f32, (i % 3) as f32])
+        .collect();
+    let tree = Tree::new(&colors);
+    for &c in &colors {
+        for p in [c, [c[0] + 0.5, c[1] - 0.5, c[2] + 0.5]] {
+            let best = tree.nearest(p);
+            assert_eq!(best, tree.nearest_bounded(p, best.1));
+            assert_eq!(best, tree.nearest_bounded(p, distance(p, c)));
+        }
+    }
 }
