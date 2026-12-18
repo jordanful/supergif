@@ -77,14 +77,21 @@ fn encode_shot(
     let mut indices = vec![0; w * h];
     let mut prev = vec![[0.; 3]; w * h];
     let mut err = vec![[0.; 3]; w * h + w + 2];
-    for frame in src.chunks_exact(3 * w * h) {
+    let mut frames = src
+        .chunks_exact(3 * w * h)
+        .map(|frame| {
+            let pixels: Vec<_> = frame
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|rgb| lab(rgb, &lut))
+                .collect();
+            (frame, pixels)
+        })
+        .peekable();
+    while let Some((frame, mut pixels)) = frames.next() {
+        let future = frames.peek().map(|(_, p)| p.as_slice());
         err.fill([0.; 3]);
-        let mut pixels: Vec<_> = frame
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|rgb| lab(rgb, &lut))
-            .collect();
         for (i, &p) in pixels.iter().enumerate() {
             let col = i % w;
             let activity = color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
@@ -94,7 +101,18 @@ fn encode_shot(
 
             let old = canvas[i];
             let change = color::distance(p, prev[i]);
-            let penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
+            let mut penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
+            if let Some(next) = future {
+                if old != 255 {
+                    // A return to the displayed color would require paying
+                    // twice. A persistent movement can amortize this update.
+                    let shown = pal.cols[old as usize];
+                    let stay = color::distance(shown, next[i]);
+                    let follow = color::distance(p, next[i]);
+                    let scale = rate + 0.01;
+                    penalty *= 1. + 0.70 * (scale / (scale + stay) - scale / (scale + follow));
+                }
+            }
             // The nearest possible squared error is zero. If even that cannot
             // overcome the temporal penalty, the old index is the exact answer.
             let old_err = if old == 255 {

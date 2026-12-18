@@ -235,7 +235,6 @@ impl Gif {
         for v in [l, t, r - l, b - t] {
             self.word(v);
         }
-        let flags = self.bytes.len();
         self.bytes
             .push(if self.local.is_empty() { 0 } else { 0x87 });
         self.bytes.extend_from_slice(&self.local);
@@ -271,22 +270,6 @@ impl Gif {
         }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
         adaptive(&rect, &mut encoded);
-        // Four-pass row order can group repeated horizontal structures.
-        // The canvas chosen by RDO is unchanged. Only the traversal differs.
-        if b - t >= 8 {
-            let mut passes = Vec::with_capacity(rect.len());
-            let stride = r - l;
-            for (first, step) in [(0, 8), (4, 8), (2, 4), (1, 2)] {
-                for y in (first..b - t).step_by(step) {
-                    passes.extend_from_slice(&rect[y * stride..(y + 1) * stride]);
-                }
-            }
-            let interlaced = compress(&passes);
-            if interlaced.len() < encoded.len() {
-                self.bytes[flags] |= 0x40;
-                encoded = interlaced;
-            }
-        }
         if skipped != 0 {
             let mut opaque = Vec::with_capacity(rect.len());
             for y in t..b {
@@ -323,7 +306,6 @@ impl Gif {
             if hybrid.len() <= encoded.len() + encoded.len() / 50 {
                 adaptive(&rect, &mut hybrid);
                 if hybrid.len() < encoded.len() {
-                    self.bytes[flags] &= !0x40;
                     encoded = hybrid;
                 }
             }
