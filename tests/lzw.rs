@@ -99,4 +99,58 @@ mod wire {
         let bytes = adaptive(&[&data], usize::MAX).unwrap();
         assert_eq!(expand(&bytes), data);
     }
+
+    #[test]
+    fn trial_cost_matches_actual_bytes_at_boundaries() {
+        // Every pair occurs only once before a reset.
+        let pairs: Vec<_> = (0..64)
+            .flat_map(|a| (64..128).flat_map(move |b| [a, b]))
+            .collect();
+        let mut dict = Dictionary::new(0);
+        for len in [
+            1, 2, 254, 255, 256, 766, 767, 768, 1790, 1791, 1792, 3838, 3839, 3840, 3841, 8192,
+        ] {
+            for limit in [511, 1023, 2047, 4096] {
+                let data = &pairs[..len];
+                assert_eq!(
+                    fixed_bytes(&mut dict, data, limit, usize::MAX),
+                    lzw(data, limit).len()
+                );
+            }
+        }
+        // Exercise the very long input epoch rollover without a giant buffer.
+        dict.epoch = u32::MAX - 4095;
+        dict.pairs[12] = 4096 | 258;
+        dict.reset(0);
+        assert!(!dict.extend(12, 4096));
+    }
+
+    #[test]
+    fn switching_masks_preserves_the_canvas() {
+        // Each section has a different best representation. Holding on
+        // alternate pixels is free only where the previous canvas matches.
+        let n = 65536;
+        let old: Vec<_> = (0..n).map(|i| ((i * 31 + i / 19) % 201) as u8).collect();
+        let mut delta = vec![255u8; n];
+        let mut repaint = old.clone();
+        for i in n / 2..n {
+            repaint[i] = 3;
+            if old[i] != 3 {
+                delta[i] = 3;
+            }
+        }
+        let masks = [&delta[..], &repaint[..]];
+        let mixed = adaptive(&masks, usize::MAX).unwrap();
+        for mask in masks {
+            assert!(mixed.len() < adaptive(&[mask], usize::MAX).unwrap().len());
+        }
+        let mut shown = expand(&mixed);
+        assert_eq!(shown.len(), n);
+        for (x, &p) in shown.iter_mut().zip(&old) {
+            if *x == 255 {
+                *x = p;
+            }
+        }
+        assert_eq!(shown, repaint);
+    }
 }
