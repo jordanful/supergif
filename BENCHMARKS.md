@@ -788,3 +788,31 @@ Allow the CLEAR optimizer to consider the smallest repaint alternative
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i19 | 74.13 | -59.87% | 0.61010 | -0.29196 | 0.63148 | 0.0388 | 0.316 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · e2a7b4b
+
+Limit diffusion near moving texture and protect low activity gradients 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i20 | 961.43 | -38.38% | 0.76554 | +0.04816 | 0.84115 | 0.7951 | 0.786 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · e2a7b4b
+
+Limit diffusion near moving texture and protect low activity gradients 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i20 | 1733.59 | -11.34% | 0.93458 | -0.07506 | 0.98748 | 1.2495 | 0.733 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · e2a7b4b
+
+Limit diffusion near moving texture and protect low activity gradients 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i20 | 73.71 | -60.09% | 0.61107 | -0.29099 | 0.63535 | 0.0367 | 0.313 |
+
+### Decision after iteration 20
+
+Rejected temporal filtering (i16) to avoid attenuating motion detail for a marginal return relative to changing the rate parameter (i17b). Kept the lightness bias only on smooth material (i17). i18 and i19 preserve all three quality measurements while lowering total size. i20 trades 0.00418 mean DSSIM ×1000 for lower flicker and another 7.29 KB saved. The quick set now totals 2,768.72 KB at 0.77039 and flicker 0.69378, versus FFmpeg at 3,700.09 / 0.87636, lossy80 at 3,587.15 / 0.93026, gifski Q100 at 3,510.87 / 1.26232 and Q90 at 2,610.47 / 2.80877.
