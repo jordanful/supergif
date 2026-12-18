@@ -148,7 +148,7 @@ pub struct Palette {
     pub cols: Vec<Lab>,
 }
 impl Palette {
-    pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
+    pub fn train(data: &[u8], lut: &[f32; 256], capacity: usize) -> Self {
         let pixels = data.len() / 3;
         let stride = (pixels / 90000).max(1);
         let mut state = 17u32;
@@ -167,7 +167,7 @@ impl Palette {
             b
         };
         let mut bins = vec![(stats(&points), points)];
-        while bins.len() < 255 {
+        while bins.len() < capacity {
             let (j, (v, k)) = bins
                 .iter()
                 .enumerate()

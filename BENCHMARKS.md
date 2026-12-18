@@ -536,3 +536,35 @@ Single global table before scene partitioning
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i12 | 745.81 | -17.90% | 1.40103 | -0.48380 | 1.47490 | 0.6046 | 0.460 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 92460f9
+
+Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i13 | 970.37 | -37.80% | 0.74449 | +0.02711 | 0.81505 | 0.8022 | 0.642 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 92460f9
+
+Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i13 | 1735.29 | -11.25% | 0.94405 | -0.06559 | 1.00947 | 1.3102 | 0.610 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 92460f9
+
+Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i13 | 73.06 | -60.44% | 0.64591 | -0.25614 | 0.67216 | 0.0326 | 0.307 |
+
+### quick · cut.mkv (cf26fd8f54a5) · 320×180, 40 frames · 92460f9
+
+Shot partition and local tables 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i13 | 876.15 | -3.55% | 0.76814 | -1.11669 | 0.95591 | 0.5142 | 0.940 |

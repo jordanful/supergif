@@ -5,7 +5,7 @@ use color::{lab, linear_table, Palette};
 use gif::Gif;
 use std::{env, fs};
 
-fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
+fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32, colors: usize) -> Vec<u8> {
     let lut = linear_table();
     let stride = 3 * w * h;
     let mut cuts = vec![0];
@@ -30,7 +30,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     }
     cuts.push(src.len());
     let try_partition = |bounds: &[usize]| {
-        let first = Palette::train(&src[..bounds[1]], &lut);
+        let first = Palette::train(&src[..bounds[1]], &lut, colors - 1);
         let mut gif = Gif::new(w, h, &first.rgb);
         let mut error = 0.;
         for pair in bounds.windows(2) {
@@ -39,7 +39,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             let pal = if pair[0] == 0 {
                 &first
             } else {
-                local = Palette::train(slice, &lut);
+                local = Palette::train(slice, &lut, colors - 1);
                 gif.set_local(&local.rgb);
                 &local
             };
@@ -136,8 +136,8 @@ fn encode_shot(
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let argv: Vec<_> = env::args().collect();
-    if argv.len() != 6 && (argv.len() != 8 || argv[5] != "--rate") {
-        return Err("Usage: supergif WIDTH HEIGHT FPS input.rgb [--rate 0..12] output.gif".into());
+    if argv.len() < 6 || argv.len() % 2 != 0 {
+        return Err("Usage: supergif WIDTH HEIGHT FPS input.rgb [--rate 0..12] [--colors 4..256] output.gif".into());
     }
     let w: usize = argv[1].parse()?;
     let h: usize = argv[2].parse()?;
@@ -152,15 +152,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if src.is_empty() || src.len() % (w * h * 3) != 0 {
         return Err("expected complete RGB24 frames".into());
     }
-    let rate = if argv.len() == 8 {
-        argv[6].parse()?
-    } else {
-        1.0
-    };
+    let mut rate = 1.0;
+    let mut colors = 256;
+    for option in argv[5..argv.len() - 1].chunks_exact(2) {
+        match option[0].as_str() {
+            "--colors" => colors = option[1].parse()?,
+            "--rate" => rate = option[1].parse()?,
+            _ => return Err(format!("unknown option {}", option[0]).into()),
+        }
+    }
+    if !(4..=256).contains(&colors) {
+        return Err("palette capacity must be in 4..256".into());
+    }
     if !(0.0..=12.0).contains(&rate) {
         return Err("rate must be in 0..12".into());
     }
-    let gif = encode(w, h, fps, &src, rate);
+    let gif = encode(w, h, fps, &src, rate, colors);
     fs::write(argv.last().unwrap(), gif)?;
     Ok(())
 }
