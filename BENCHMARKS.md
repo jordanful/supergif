@@ -289,3 +289,27 @@ Penalize changes to the displayed canvas in low motion areas and stop error at r
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i07 | 74.91 | -59.44% | 0.64244 | -0.25962 | 0.66244 | 0.0460 | 0.302 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 62308ff
+
+Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i08 | 980.94 | -37.12% | 0.73511 | +0.01773 | 0.79932 | 0.8143 | 0.572 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 62308ff
+
+Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i08 | 1743.36 | -10.84% | 0.90906 | -0.10058 | 0.95470 | 1.5064 | 0.516 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 62308ff
+
+Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i08 | 73.77 | -60.06% | 0.64411 | -0.25794 | 0.66823 | 0.0454 | 0.307 |
