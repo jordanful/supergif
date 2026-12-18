@@ -157,9 +157,32 @@ pub struct Palette {
     pub tree: Tree,
     pub cols: Vec<Lab>,
     pub noise: f32,
+    pub exact: bool,
 }
 impl Palette {
     pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
+        // Check the original pixels, since the sampler can miss a rare
+        // highlight or an entire one-frame overlay.
+        let mut seen = std::collections::HashSet::new();
+        let mut rgb = Vec::new();
+        for &c in data.as_chunks::<3>().0 {
+            if rgb.last() != Some(&c) && seen.insert(c) {
+                rgb.push(c);
+                if rgb.len() > 255 {
+                    break;
+                }
+            }
+        }
+        if rgb.len() <= 255 {
+            let cols: Vec<_> = rgb.iter().map(|c| lab(c, lut)).collect();
+            return Self {
+                rgb,
+                tree: Tree::new(&cols),
+                cols,
+                noise: 0.,
+                exact: true,
+            };
+        }
         let pixels = data.len() / 3;
         let stride = (pixels / 90000).max(1);
         let rgb = data.as_chunks::<3>().0;
@@ -227,9 +250,21 @@ impl Palette {
             for &i in &ids {
                 sums[nearest[i] as usize].add(unique[i]);
             }
+            let mut worst = Vec::new();
+            if sums.iter().any(|b| b.n == 0) {
+                worst.extend(
+                    unique
+                        .iter()
+                        .zip(&nearest)
+                        .map(|(&p, &i)| (distance(p, cols[i as usize]), p)),
+                );
+                worst.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+            }
             for (c, b) in cols.iter_mut().zip(sums) {
                 if b.n > 0 {
                     *c = b.mean();
+                } else if let Some((_, p)) = worst.pop() {
+                    *c = p;
                 }
             }
         }
@@ -240,6 +275,36 @@ impl Palette {
                 srgb(p)
             })
             .collect();
+        // Rounding can merge centroids. Fill duplicates with the most
+        // poorly represented distinct colors from the training samples.
+        let mut seen = std::collections::HashSet::new();
+        let mut rgb: Vec<_> = rgb.into_iter().filter(|&c| seen.insert(c)).collect();
+        if rgb.len() < 255 {
+            let labs: Vec<_> = rgb.iter().map(|c| lab(c, lut)).collect();
+            let tree = Tree::new(&labs);
+            let mut residuals: Vec<_> = unique
+                .iter()
+                .map(|&p| {
+                    let x = [p[0] / boost, p[1], p[2]];
+                    (tree.nearest(x).1, x)
+                })
+                .collect();
+            while rgb.len() < 255 {
+                let Some(&(d, x)) = residuals.iter().max_by(|a, b| a.0.total_cmp(&b.0)) else {
+                    break;
+                };
+                if d < 1e-8 {
+                    break;
+                }
+                let c = srgb(x);
+                if seen.insert(c) {
+                    rgb.push(c);
+                }
+                for (err, p) in &mut residuals {
+                    *err = err.min(distance(x, *p));
+                }
+            }
+        }
         let cols: Vec<_> = rgb.iter().map(|p| lab(p, lut)).collect();
         let tree = Tree::new(&cols);
         // Estimate the distortion of quantization alone in the original
@@ -262,6 +327,7 @@ impl Palette {
             tree,
             cols,
             noise,
+            exact: false,
         }
     }
 }

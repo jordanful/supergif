@@ -5671,3 +5671,89 @@ Stratify frame and palette samples with multiply-high offsets and give lightness
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i49 | 39.50 | -41.92% | 0.03325 | -0.02420 | 0.04465 | 0.1123 | 0.146 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 941.02 | -7.42% | 0.38190 | -0.28758 | 0.62512 | 1.0424 | 1.087 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 967.98 | -37.96% | 0.68918 | -0.02820 | 0.74410 | 0.7900 | 0.842 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 1637.24 | -16.26% | 0.93631 | -0.07333 | 0.99901 | 1.2271 | 0.907 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 72.24 | -60.89% | 0.57869 | -0.32336 | 0.59957 | 0.0451 | 0.192 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 673.71 | -32.16% | 0.42133 | +0.04077 | 0.48805 | 0.8695 | 0.888 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 920.37 | -25.25% | 0.42596 | +0.09853 | 0.60032 | 1.2981 | 0.920 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 3587.29 | -13.66% | 1.06936 | -0.74544 | 1.23594 | 1.3787 | 1.736 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · ce56eec
+
+Concurrent run, up to 4 clips at once.
+
+Use an identical clip-calibrated price of a bit in every shot and partition including zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i50 | 39.50 | -41.92% | 0.03325 | -0.02420 | 0.04465 | 0.1123 | 0.169 |
+
+### Review · decision after iteration 50
+
+The retained pre-review build was i44. i46 fixes an invalid early exit. The maximum discount is the smaller of half the initial penalty and 0.24 × source motion error / (1 + source motion error), since the candidate motion residual is nonnegative. Its tiny measured difference does not establish visible trails. i47 reprices the cropped candidate and emits a 25-byte timed hold without a local table. i48 favors transparent ties and bypasses the lossy pass at zero rate. The tie changes subsequent phrase choices as well as the original symbol. i49 removes the low-bit periodicity and fixed-column sampling and fills all 16 lightness bins. Short final hard cuts remain eligible because they may carry an entirely new palette. Drift still requires eight trailing frames. i50 calibrates the price of a bit from the whole clip including the partition comparison, with no positive offset at zero.
+
+The eight development clips gave 8,839.36 KB / 0.56700 DSSIM ×1000 / 0.84540 flicker. This compares with i44 at 9,201.33 / 0.55616 / 0.85835, FFmpeg at 11,163.72 / 0.73485, lossy80 at 10,256.62 / 0.86841 and gifski Q100 at 10,446.26 / 0.92554.

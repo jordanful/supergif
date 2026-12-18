@@ -58,6 +58,10 @@ def run():
         red,blue=b'\xff\0\0',b'\0\0\xff'
         for fps in [1,2,4,5,10,20,25,50]:
             case(1,1,fps,red+red+blue)
+        # Even a color seen once outside the training sample must survive.
+        ramp = b''.join(bytes([v, v//3, 254-v]) for v in range(255))
+        case(255,1,20,ramp + ramp[3:] + ramp[:3])
+        case(512,512,20,red*262143+blue)
         case(13,17,20,red*221+blue+red*220+red*220+blue)
         case(1,80,25,red*80+blue*80+red*80)
         case(180,1,20,blue*360)

@@ -80,7 +80,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
         (bytes, cost)
     };
     let full = || try_partition(&[0, src.len()]);
-    if cuts.len() == 2 {
+    if cuts.len() == 2 || reference.exact {
         return full().0;
     }
     // No canvas or dictionary is shared by the two complete alternatives.
@@ -107,6 +107,8 @@ fn encode_shot(
 ) -> f64 {
     let lut = linear_table();
     let mut error = 0.;
+    // On an exact palette no distortion budget is necessary.
+    let rate = if pal.exact { 0. } else { rate };
     let mut nearest = vec![u32::MAX; 65536];
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
