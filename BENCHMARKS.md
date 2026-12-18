@@ -5757,3 +5757,183 @@ Use an identical clip-calibrated price of a bit in every shot and partition incl
 The retained pre-review build was i44. i46 fixes an invalid early exit. The maximum discount is the smaller of half the initial penalty and 0.24 × source motion error / (1 + source motion error), since the candidate motion residual is nonnegative. Its tiny measured difference does not establish visible trails. i47 reprices the cropped candidate and emits a 25-byte timed hold without a local table. i48 favors transparent ties and bypasses the lossy pass at zero rate. The tie changes subsequent phrase choices as well as the original symbol. i49 removes the low-bit periodicity and fixed-column sampling and fills all 16 lightness bins. Short final hard cuts remain eligible because they may carry an entirely new palette. Drift still requires eight trailing frames. i50 calibrates the price of a bit from the whole clip including the partition comparison, with no positive offset at zero.
 
 The eight development clips gave 8,839.36 KB / 0.56700 DSSIM ×1000 / 0.84540 flicker. This compares with i44 at 9,201.33 / 0.55616 / 0.85835, FFmpeg at 11,163.72 / 0.73485, lossy80 at 10,256.62 / 0.86841 and gifski Q100 at 10,446.26 / 0.92554.
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 941.02 | -7.42% | 0.38190 | -0.28758 | 0.62512 | 1.0424 | 1.514 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 967.98 | -37.96% | 0.68918 | -0.02820 | 0.74410 | 0.7900 | 1.191 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 1637.24 | -16.26% | 0.93631 | -0.07333 | 0.99901 | 1.2271 | 1.300 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 72.24 | -60.89% | 0.57869 | -0.32336 | 0.59957 | 0.0451 | 0.220 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 673.71 | -32.16% | 0.42133 | +0.04077 | 0.48805 | 0.8695 | 1.318 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 920.37 | -25.25% | 0.42596 | +0.09853 | 0.60032 | 1.2981 | 1.109 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 3587.29 | -13.66% | 1.06936 | -0.74544 | 1.23594 | 1.3787 | 2.044 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · f47f2b2
+
+Concurrent run, up to 4 clips at once.
+
+Preserve all colors for up to 255 distinct RGB values and refill duplicate or empty palette slots
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i51 | 39.50 | -41.92% | 0.03325 | -0.02420 | 0.04465 | 0.1123 | 0.189 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r0.5 | 4108.41 | +7.92% | 0.29618 | -0.99528 | 0.50922 | 0.7841 | 5.028 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 0.5
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r0.5 | 8713.31 | +0.28% | 0.56085 | -0.72486 | 0.84992 | 1.4589 | 9.818 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r1 | 3918.45 | +2.93% | 0.34626 | -0.94519 | 0.56730 | 0.8097 | 4.997 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 1
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r1 | 8493.78 | -2.25% | 0.61081 | -0.67490 | 0.94231 | 1.4693 | 9.681 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r2 | 3700.51 | -2.79% | 0.40228 | -0.88918 | 0.69574 | 0.8393 | 4.875 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 2
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r2 | 7977.56 | -8.19% | 0.68414 | -0.60156 | 1.11132 | 1.5007 | 9.501 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r4 | 3453.56 | -9.28% | 0.50015 | -0.79130 | 0.95119 | 0.8904 | 5.202 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · ce56eec
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 4
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r4 | 7343.22 | -15.49% | 0.82930 | -0.45640 | 1.34559 | 1.5765 | 10.254 |
+
+### full · edit.mkv (39f4159b8f9a) · 512×288, 100 frames · f47f2b2
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r8 | 3038.67 | -20.18% | 0.69480 | -0.59666 | 1.31792 | 0.9636 | 4.594 |
+
+### full · surf.mkv (33913319eb0e) · 640×360, 100 frames · f47f2b2
+
+Concurrent run, up to 2 clips at once.
+
+Edit and surf with common bit cost, encoder ce56eec --rate 8
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| mix50-r8 | 6390.39 | -26.45% | 1.12505 | -0.16066 | 1.79847 | 1.6880 | 8.893 |

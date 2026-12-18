@@ -197,6 +197,27 @@ impl Palette {
             })
             .collect();
         let boost = if flat * 5 > 4 * points.len() { 1.5 } else { 1. };
+        // Detect a single exact background covering over half the shot.
+        // Use sublinear sample counts only on these low-entropy backgrounds.
+        let (mut mode, mut votes) = ([0.; 3], 0);
+        for &p in &points {
+            if votes == 0 {
+                mode = p;
+            }
+            if mode == p {
+                votes += 1;
+            } else {
+                votes -= 1;
+            }
+        }
+        if points.iter().filter(|&&p| p == mode).count() > points.len() / 2 {
+            let mut counts = std::collections::HashMap::new();
+            points.retain(|p| {
+                let count = counts.entry(p.map(f32::to_bits)).or_insert(0_usize);
+                *count += 1;
+                count.isqrt().pow(2) == *count
+            });
+        }
         for p in &mut points {
             p[0] *= boost;
         }
