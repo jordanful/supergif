@@ -10,6 +10,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     let stride = 3 * w * h;
     let mut cuts = vec![0];
     let mut last = [0usize; 1024];
+    let mut start = last;
     for (t, frame) in src.chunks_exact(stride).enumerate() {
         let mut hist = [0usize; 1024];
         let sample = (w * h / 1024).max(1);
@@ -18,26 +19,39 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             let bin = |x: f32| ((x / 6. + 4.) as usize).min(7);
             hist[((l * 0.15) as usize).min(15) * 64 + bin(a) * 8 + bin(b)] += 1;
         }
-        let tv = hist
-            .iter()
-            .zip(last)
-            .map(|(a, b)| a.abs_diff(b))
-            .sum::<usize>();
-        if t >= cuts.last().unwrap() / stride + 4 && tv > (w * h).div_ceil(sample) {
+        let variation = |ref_hist: &[usize]| {
+            hist.iter()
+                .zip(ref_hist)
+                .map(|(a, b)| a.abs_diff(*b))
+                .sum::<usize>()
+        };
+        let len = t - cuts.last().unwrap() / stride;
+        let samples = (w * h).div_ceil(sample);
+        if t == 0 {
+            start = hist;
+        }
+        if (len >= 4 && variation(&last) > samples)
+            || (len >= 12 && variation(&start) > samples && t + 8 <= src.len() / stride)
+        {
             cuts.push(t * stride);
+            start = hist;
         }
         last = hist;
     }
     cuts.push(src.len());
     let try_partition = |bounds: &[usize]| {
-        let first = Palette::train(&src[..bounds[1]], &lut);
-        let mut gif = Gif::new(w, h, &first.rgb);
+        // A GIF global table can be used by any image without a local
+        // table, even when the first image itself needs a local table.
+        let longest = bounds.windows(2).max_by_key(|p| p[1] - p[0]).unwrap();
+        let global = Palette::train(&src[longest[0]..longest[1]], &lut);
+        let mut gif = Gif::new(w, h, &global.rgb);
         let mut error = 0.;
         for pair in bounds.windows(2) {
             let slice = &src[pair[0]..pair[1]];
             let local;
-            let pal = if pair[0] == 0 {
-                &first
+            let pal = if pair == longest {
+                gif.use_global();
+                &global
             } else {
                 local = Palette::train(slice, &lut);
                 gif.set_local(&local.rgb);

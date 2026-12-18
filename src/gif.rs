@@ -313,6 +313,9 @@ impl Gif {
             .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
         gif
     }
+    pub fn use_global(&mut self) {
+        self.local.clear();
+    }
     pub fn set_local(&mut self, pal: &[[u8; 3]]) {
         self.local.clear();
         for &rgb in pal {
