@@ -2187,3 +2187,83 @@ Evaluate the standard four-pass GIF interlace order as an alternative lossless L
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i27 | 43.30 | -36.33% | 0.03414 | -0.02330 | 0.04923 | 0.1195 | 0.186 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 1013.06 | -0.34% | 0.32714 | -0.34234 | 0.60077 | 1.0562 | 1.707 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 1064.66 | -31.76% | 0.63494 | -0.08244 | 0.66908 | 0.8941 | 0.631 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 1746.23 | -10.69% | 0.89688 | -0.11276 | 0.93551 | 1.2758 | 0.728 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 74.90 | -59.45% | 0.60276 | -0.29929 | 0.62013 | 0.0596 | 0.192 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 705.95 | -28.91% | 0.39960 | +0.01904 | 0.47147 | 0.9152 | 0.786 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 961.81 | -21.88% | 0.39484 | +0.06741 | 0.54278 | 1.3237 | 0.761 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 3562.11 | -14.27% | 1.30939 | -0.50540 | 1.71613 | 1.6851 | 1.462 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 8b08952
+
+Concurrent run, up to 4 clips at once.
+
+Detect single-frame excursions with Oklab lookahead and bound the cost of a second canvas update
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i28 | 45.64 | -32.89% | 0.03366 | -0.02378 | 0.04879 | 0.1245 | 0.226 |

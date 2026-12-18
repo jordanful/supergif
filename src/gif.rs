@@ -129,33 +129,38 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 
 // Each edge starts with an empty dictionary. Include the cost of flushing
 // the pending phrase and CLEAR (or EOI) at the destination, without padding.
-fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
+// Mask variants must all produce the same displayed colors. A reset is a
+// legal splice point: neither the dictionary nor the bit width crosses it.
+fn adaptive(variants: &[&[u8]], best: &mut Vec<u8>) {
+    let len = variants[0].len();
     const STEP: usize = 512;
-    let n = pixels.len().div_ceil(STEP);
+    let n = len.div_ceil(STEP);
     let mut cost = vec![usize::MAX; n + 1];
-    let mut from = vec![0; n + 1];
+    let mut from = vec![(0, 0); n + 1];
     cost[0] = 9;
     let mut dict = Dictionary::new(0);
     for i in 0..n {
-        dict.reset(pixels[i * STEP]);
-        let mut used = cost[i];
-        let mut pos = i * STEP + 1;
-        'edge: for j in i + 1..=n.min(i + 24) {
-            let end = (j * STEP).min(pixels.len());
-            for &x in &pixels[pos..end] {
-                let (width, full) = (dict.width, dict.next == 4096);
-                if !dict.extend(x, 4096) {
-                    if full {
-                        break 'edge;
+        for (mask, pixels) in variants.iter().enumerate() {
+            dict.reset(pixels[i * STEP]);
+            let mut used = cost[i];
+            let mut pos = i * STEP + 1;
+            'edge: for j in i + 1..=n.min(i + 24) {
+                let end = (j * STEP).min(pixels.len());
+                for &x in &pixels[pos..end] {
+                    let (width, full) = (dict.width, dict.next == 4096);
+                    if !dict.extend(x, 4096) {
+                        if full {
+                            break 'edge;
+                        }
+                        used += width as usize;
                     }
-                    used += width as usize;
                 }
-            }
-            pos = end;
-            let total = used + (dict.width + dict.after_emit()) as usize;
-            if total < cost[j] {
-                cost[j] = total;
-                from[j] = i;
+                pos = end;
+                let total = used + (dict.width + dict.after_emit()) as usize;
+                if total < cost[j] {
+                    cost[j] = total;
+                    from[j] = (i, mask);
+                }
             }
         }
     }
@@ -165,12 +170,13 @@ fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
     let mut segments = Vec::new();
     let mut end = n;
     while end > 0 {
-        let start = from[end];
-        segments.push((start * STEP, (end * STEP).min(pixels.len())));
+        let (start, mask) = from[end];
+        segments.push((start * STEP, (end * STEP).min(len), mask));
         end = start;
     }
     let mut bits = Bits::start();
-    for (start, end) in segments.into_iter().rev() {
+    for (start, end, mask) in segments.into_iter().rev() {
+        let pixels = variants[mask];
         write_segment(
             &mut bits,
             &pixels[start..end],
@@ -269,19 +275,11 @@ impl Gif {
             }
         }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
-        adaptive(&rect, &mut encoded);
-        if skipped != 0 {
-            let mut opaque = Vec::with_capacity(rect.len());
-            for y in t..b {
-                opaque.extend_from_slice(&model.canvas[y * w + l..y * w + r]);
-            }
-            let mut alt = None;
-            if skipped * 2 < rect.len() {
-                let flat = compress(&opaque);
-                if flat.len() < encoded.len() + encoded.len() / 50 {
-                    alt = Some(flat);
-                }
-            }
+        if skipped == 0 {
+            adaptive(&[&rect], &mut encoded);
+        } else {
+            let opaque: Vec<_> = positions().map(|i| model.canvas[i]).collect();
+            let mut hybrid = rect.clone();
             let mut pos = 0;
             while pos < rect.len() {
                 if rect[pos] != 255 {
@@ -293,22 +291,21 @@ impl Gif {
                     pos += 1;
                 }
                 if pos - start <= 3 {
-                    rect[start..pos].copy_from_slice(&opaque[start..pos]);
+                    hybrid[start..pos].copy_from_slice(&opaque[start..pos]);
                 }
             }
-            let mut hybrid = compress(&rect);
-            if let Some(flat) = alt {
-                if flat.len() < hybrid.len() {
-                    hybrid = flat;
-                    rect = opaque;
+            let mut variants = vec![rect.as_slice()];
+            for alt in [&hybrid, &opaque] {
+                if variants.contains(&alt.as_slice()) {
+                    continue;
                 }
-            }
-            if hybrid.len() <= encoded.len() + encoded.len() / 50 {
-                adaptive(&rect, &mut hybrid);
-                if hybrid.len() < encoded.len() {
-                    encoded = hybrid;
+                let flat = compress(alt);
+                if flat.len() < encoded.len() {
+                    encoded = flat;
                 }
+                variants.push(alt.as_slice());
             }
+            adaptive(&variants, &mut encoded);
         }
         for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);

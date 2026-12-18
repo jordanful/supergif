@@ -88,12 +88,12 @@ mod wire {
             let mut bytes = lzw(&data, limit);
             assert_eq!(expand(&bytes), data);
             let n = bytes.len();
-            adaptive(&data, &mut bytes);
+            adaptive(&[&data], &mut bytes);
             assert!(bytes.len() <= n);
             assert_eq!(expand(&bytes), data);
         }
         let mut bytes = vec![0; data.len() * 2];
-        adaptive(&data, &mut bytes);
+        adaptive(&[&data], &mut bytes);
         assert_eq!(expand(&bytes), data);
     }
 }
