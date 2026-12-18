@@ -120,9 +120,6 @@ fn encode_shot(
     let mut indices = vec![0; w * h];
     let mut prev = vec![[0.; 3]; w * h];
     let mut err = vec![[0.; 3]; w * h + w + 2];
-    // Full RGB tags make collisions ordinary misses and retain the exact
-    // cube roots used in palette training, even near the black point.
-    let mut converted = vec![(u32::MAX, [0.; 3]); 8192];
     let mut frames = src
         .chunks_exact(3 * w * h)
         .map(|frame| {
@@ -130,14 +127,7 @@ fn encode_shot(
                 .as_chunks::<3>()
                 .0
                 .iter()
-                .map(|&[r, g, b]| {
-                    let key = u32::from_le_bytes([r, g, b, 0]);
-                    let cell = &mut converted[(key.wrapping_mul(2654435761) >> 19) as usize];
-                    if cell.0 != key {
-                        *cell = (key, lab(&[r, g, b], &lut));
-                    }
-                    cell.1
-                })
+                .map(|rgb| lab(rgb, &lut))
                 .collect();
             (frame, pixels)
         })

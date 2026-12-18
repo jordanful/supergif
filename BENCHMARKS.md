@@ -7113,3 +7113,91 @@ Measure whole-program LTO and abort-on-panic in release builds
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i64 | 37.45 | -44.94% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.186 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 930.15 | -8.49% | 0.38077 | -0.28871 | 0.62409 | 1.0430 | 1.049 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 960.22 | -38.45% | 0.69771 | -0.01967 | 0.75629 | 0.7893 | 0.718 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 1635.10 | -16.37% | 0.94065 | -0.06899 | 1.00415 | 1.2244 | 0.988 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 72.18 | -60.92% | 0.57218 | -0.32987 | 0.58964 | 0.0480 | 0.216 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 668.04 | -32.73% | 0.42105 | +0.04049 | 0.49477 | 0.8641 | 0.643 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 909.65 | -26.12% | 0.42821 | +0.10077 | 0.59525 | 1.2908 | 0.630 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 3563.95 | -14.22% | 1.08049 | -0.73430 | 1.24832 | 1.3655 | 1.138 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 6833c1e
+
+Concurrent run, up to 4 clips at once.
+
+Cache exact sRGB to Oklab conversions per shot while retaining standard cube roots on misses
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i65 | 37.45 | -44.94% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.089 |
+
+### Review · decision after iteration 65
+
+i61 keeps the selected LZW phrase sequence, shrinks palettes that need at most 127 opaque slots, and translates the stored codes and widths. There was no gain on the development excerpts, but the 15-color animation saved 2,076 bytes (7.13%). The 28-frame palette change with two repeated frames saved 6,800 bytes across its ten local tables. Both fixtures passed independent decoding and retained identical RGB pixels. They are separate from the 11-clip aggregates. The 1×1 hold is 25 bytes with an eight-bit table and shorter with smaller global tables.
+
+i62 keeps a single row of costs per worker and replays the packed codes without storing a separate vector of codes. All later quick GIFs were byte-identical to i59. Against i62, the five paired timing sums changed from 2.083 s to 2.090 s for sparse hash clearing (i63), 2.051 s to 2.063 s for whole-program LTO and abort on panic (i64), and 2.047 s to 2.059 s for a separate RGB to Oklab cache (i65). None showed a convincing speed improvement. Restore i62 for release.
+
+The development result is 8,776.73 KB / 0.56937 DSSIM ×1000 / 0.84221 flicker. FFmpeg had 11,163.72 / 0.73485, lossy80 10,256.62 / 0.86841 and gifski Q100 10,446.26 / 0.92554.
