@@ -89,7 +89,7 @@ impl Gif {
             .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
         gif
     }
-    pub fn frame(&mut self, data: &[u8], canvas: &[u8], delay: usize) {
+    pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
         let w = self.width;
         let (mut l, mut r, mut t, mut b) = (w, 0, data.len() / w, 0);
         for (y, row) in data.chunks_exact(w).enumerate() {
@@ -122,11 +122,28 @@ impl Gif {
                 .unwrap()
         };
         let mut encoded = compress(&rect);
+        let positions = || (t..b).flat_map(|y| y * w + l..y * w + r);
+        let mut candidate = rect.clone();
+        let distortion = model.refine(&mut candidate, positions());
+        let refined = compress(&candidate);
+        let bytes = |n: usize| n + n.div_ceil(255);
+        if distortion
+            + model.lambda * 8. * (bytes(refined.len()) as f32 - bytes(encoded.len()) as f32)
+            < 0.
+        {
+            encoded = refined;
+            rect = candidate;
+        }
+        for (&idx, i) in rect.iter().zip(positions()) {
+            if idx != 255 {
+                model.canvas[i] = idx;
+            }
+        }
         let skipped = rect.iter().filter(|&&x| x == 255).count();
         if skipped != 0 && skipped * 2 < rect.len() {
             rect.clear();
             for y in t..b {
-                rect.extend_from_slice(&canvas[y * w + l..y * w + r]);
+                rect.extend_from_slice(&model.canvas[y * w + l..y * w + r]);
             }
             let flat = compress(&rect);
             if flat.len() < encoded.len() {

@@ -265,3 +265,27 @@ Compare transparent and opaque rectangle encodings losslessly
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i06 | 76.73 | -58.46% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.306 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · ee36b86
+
+Penalize changes to the displayed canvas in low motion areas and stop error at row edges 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i07 | 983.56 | -36.96% | 0.72781 | +0.01043 | 0.79154 | 0.8043 | 0.484 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · ee36b86
+
+Penalize changes to the displayed canvas in low motion areas and stop error at row edges 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i07 | 1757.17 | -10.13% | 0.90331 | -0.10633 | 0.94977 | 1.5087 | 0.427 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · ee36b86
+
+Penalize changes to the displayed canvas in low motion areas and stop error at row edges 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i07 | 74.91 | -59.44% | 0.64244 | -0.25962 | 0.66244 | 0.0460 | 0.302 |

@@ -1,5 +1,6 @@
 mod color;
 mod gif;
+mod rdo;
 use color::{lab, linear_table, Palette};
 use gif::Gif;
 use std::{env, fs};
@@ -9,6 +10,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
     let pal = Palette::train(src, &lut);
     let mut out = Gif::new(w, h, &pal.rgb);
     let mut canvas = vec![255; w * h];
+    let mut targets = vec![rdo::Target::default(); w * h];
     let mut indices = vec![0; w * h];
     let mut prev = vec![[0.; 3]; w * h];
     let mut err = vec![[0.; 3]; w * h + w + 2];
@@ -31,7 +33,11 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
                 index = old;
             }
             indices[i] = if index == old { 255 } else { index };
-            canvas[i] = index;
+            targets[i] = rdo::Target {
+                x,
+                penalty,
+                smooth: strength,
+            };
             if strength > 0. {
                 for j in 0..3 {
                     let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
@@ -47,7 +53,16 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
             }
         }
         std::mem::swap(&mut pixels, &mut prev);
-        out.frame(&indices, &canvas, 100 / fps);
+        out.frame(
+            &indices,
+            rdo::Model {
+                colors: &pal.cols,
+                targets: &targets,
+                canvas: &mut canvas,
+                lambda: 0.11,
+            },
+            100 / fps,
+        );
     }
     out.finish()
 }
