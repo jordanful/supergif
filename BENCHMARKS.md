@@ -5591,3 +5591,83 @@ Favor transparent continuations on ties and bypass lossy parsing at zero rate
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i48 | 40.36 | -40.65% | 0.03306 | -0.02439 | 0.04600 | 0.1127 | 0.183 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 985.54 | -3.04% | 0.34194 | -0.32754 | 0.62346 | 1.0186 | 1.129 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 967.98 | -37.96% | 0.68918 | -0.02820 | 0.74410 | 0.7900 | 0.923 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 1637.24 | -16.26% | 0.93631 | -0.07333 | 0.99901 | 1.2271 | 0.980 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 72.24 | -60.89% | 0.57869 | -0.32336 | 0.59957 | 0.0451 | 0.249 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 673.71 | -32.16% | 0.42133 | +0.04077 | 0.48805 | 0.8695 | 0.945 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 920.37 | -25.25% | 0.42596 | +0.09853 | 0.60032 | 1.2981 | 0.943 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 3635.09 | -12.51% | 1.04096 | -0.77384 | 1.22063 | 1.4278 | 1.729 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 027aecb
+
+Concurrent run, up to 4 clips at once.
+
+Stratify frame and palette samples with multiply-high offsets and give lightness all sixteen bins
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i49 | 39.50 | -41.92% | 0.03325 | -0.02420 | 0.04465 | 0.1123 | 0.146 |

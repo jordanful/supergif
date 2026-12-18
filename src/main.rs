@@ -45,11 +45,21 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
         last = hist;
     }
     cuts.push(src.len());
+    // Calibrate once before choosing the shot boundaries. Both complete
+    // candidates pay the same price for a bit, including local tables.
+    let reference = Palette::train(src, &lut);
+    let rate = rate * (reference.noise / 1.15).clamp(0.10, 1.85);
     let try_partition = |bounds: &[usize]| {
         // A GIF global table can be used by any image without a local
         // table, even when the first image itself needs a local table.
         let longest = bounds.windows(2).rev().max_by_key(|p| p[1] - p[0]).unwrap();
-        let global = Palette::train(&src[longest[0]..longest[1]], &lut);
+        let local_table;
+        let global = if bounds.len() == 2 {
+            &reference
+        } else {
+            local_table = Palette::train(&src[longest[0]..longest[1]], &lut);
+            &local_table
+        };
         let mut gif = Gif::new(w, h, &global.rgb);
         let mut error = 0.;
         for pair in bounds.windows(2) {
@@ -57,7 +67,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             let local;
             let pal = if pair == longest {
                 gif.use_global();
-                &global
+                global
             } else {
                 local = Palette::train(slice, &lut);
                 gif.set_local(&local.rgb);
@@ -66,7 +76,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             error += encode_shot(&mut gif, w, h, fps, slice, rate, pal);
         }
         let bytes = gif.finish();
-        let cost = error + bytes.len() as f64 * 8. * (0.02 + 0.11 * rate as f64);
+        let cost = error + bytes.len() as f64 * 8. * (0.11 * rate) as f64;
         (bytes, cost)
     };
     let full = || try_partition(&[0, src.len()]);
@@ -97,7 +107,6 @@ fn encode_shot(
 ) -> f64 {
     let lut = linear_table();
     let mut error = 0.;
-    let rate = rate * (pal.noise / 1.15).clamp(0.10, 1.85);
     let mut nearest = vec![u32::MAX; 65536];
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
