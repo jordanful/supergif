@@ -149,32 +149,67 @@ fn adaptive(variants: &[&[u8]], best: &mut Vec<u8>) {
     let mut cost = vec![usize::MAX; n + 1];
     let mut from = vec![(0, 0); n + 1];
     cost[0] = 9;
-    let mut dict = Dictionary::new(0);
-    for i in 0..n {
-        for (mask, pixels) in variants.iter().enumerate() {
-            let span = i * STEP..len.min((i + 24) * STEP);
-            if variants[..mask]
-                .iter()
-                .any(|v| v[span.clone()] == pixels[span.clone()])
-            {
-                continue;
-            }
-            dict.reset(pixels[i * STEP]);
-            let mut pos = i * STEP + 1;
-            'edge: for j in i + 1..=n.min(i + 24) {
-                let end = (j * STEP).min(pixels.len());
-                for &x in &pixels[pos..end] {
-                    let full = dict.next == 4096;
-                    if !dict.extend(x, 4096) && full {
-                        break 'edge;
+    const MAX_STEPS: usize = 24;
+    // Each row holds the minimum cost to the next 24 possible boundaries.
+    // Only the final shortest path is sequential. Rows share no dictionary.
+    type Row = [(u16, u8); MAX_STEPS];
+    let mut edges = vec![[(u16::MAX, 0); MAX_STEPS]; n];
+    let simulate = |offset: usize, rows: &mut [Row]| {
+        let mut dict = Dictionary::new(0);
+        for (k, row) in rows.iter_mut().enumerate() {
+            let i = k + offset;
+            for (mask, pixels) in variants.iter().enumerate() {
+                let span = i * STEP..len.min((i + MAX_STEPS) * STEP);
+                if variants[..mask]
+                    .iter()
+                    .any(|v| v[span.clone()] == pixels[span.clone()])
+                {
+                    continue;
+                }
+                dict.reset(pixels[i * STEP]);
+                let mut pos = i * STEP + 1;
+                'edge: for (delta, edge) in row.iter_mut().take(n - i).enumerate() {
+                    let end = ((i + 1 + delta) * STEP).min(len);
+                    for &x in &pixels[pos..end] {
+                        let full = dict.next == 4096;
+                        if !dict.extend(x, 4096) && full {
+                            break 'edge;
+                        }
+                    }
+                    pos = end;
+                    let bits = dict.segment_bits();
+                    debug_assert!(bits < u16::MAX as usize);
+                    if bits < edge.0 as usize {
+                        *edge = (bits as u16, mask as u8);
                     }
                 }
-                pos = end;
-                let total = cost[i] + dict.segment_bits();
-                if total < cost[j] {
-                    cost[j] = total;
-                    from[j] = (i, mask);
-                }
+            }
+        }
+    };
+    if n >= 64 {
+        let chunk = n.div_ceil(4);
+        std::thread::scope(|scope| {
+            let mut pieces = edges.chunks_mut(chunk);
+            let first = pieces.next().unwrap();
+            for (i, rows) in pieces.enumerate() {
+                let f = &simulate;
+                scope.spawn(move || f((i + 1) * chunk, rows));
+            }
+            simulate(0, first);
+        });
+    } else {
+        simulate(0, &mut edges);
+    }
+    for (i, row) in edges.iter().enumerate() {
+        for (k, &(bits, mask)) in row.iter().enumerate() {
+            if bits == u16::MAX {
+                break;
+            }
+            let j = i + k + 1;
+            let total = cost[i] + bits as usize;
+            if total < cost[j] {
+                cost[j] = total;
+                from[j] = (i, mask as usize);
             }
         }
     }
