@@ -24,3 +24,4 @@ if [ ! -f samples/orbit.mkv ]; then
       -c:v ffv1 work/orbit.mkv
     mv work/orbit.mkv samples/
 fi
+python3 expand.py

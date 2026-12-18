@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Generate rate/distortion observations on a common, opaque RGB24 timeline."""
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 import hashlib
 import json
@@ -98,13 +99,17 @@ def main():
     ap.add_argument('--name', help='experiment name, one path component')
     ap.add_argument('--note', default='')
     ap.add_argument('--only', help='restrict to a single clip by stem')
-    ap.add_argument('--args', default='', help='extra encoder arguments, e.g. --args="--quality 90"')
+    ap.add_argument('--jobs', type=int, default=1, help='encode independent clips concurrently')
+    ap.add_argument('--resume', action='store_true', help='skip previously measured baseline settings')
+    ap.add_argument('--development', action='store_true', help='omit aerial and flight, the two holdouts')
+    ap.add_argument('--args', default='', help='extra encoder arguments, e.g. --args="--rate 2"')
     args = ap.parse_args()
     if not args.baseline and (not args.name or Path(args.name).name != args.name or args.name.startswith(('ff-', 'lossy80-', 'gifski-'))):
         ap.error('provide --baseline or --name NAME')
     sources = sorted(s for s in args.samples.rglob('*') if s.is_file()
                      and s.suffix.lower()[1:] in
                      'mkv mp4 avi mov webm y4m mpg mpeg m4v wmv ts m2ts flv ogv 3gp gif'.split()
+                     and (not args.development or s.stem not in ('aerial','flight'))
                      and (not args.only or s.stem == args.only))
     if not sources:
         ap.error('no clips found, run ./samples.sh')
@@ -115,7 +120,13 @@ def main():
     if run('git', 'status', '--porcelain', '--', '.', ':!BENCHMARKS.md', capture=True):
         rev += '*'
     mode = 'quick' if args.quick else 'full'
-    for src in sources:
+    if args.jobs < 1:
+        ap.error('--jobs must be positive')
+    if args.jobs>1:
+        os.environ['RAYON_NUM_THREADS']=str(max(1,8//args.jobs))
+    def process(src):
+        lines=[]
+        log=lines.append
         with src.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()[:12]
         root = Path('work')/mode/(src.stem+'-'+digest)
@@ -133,8 +144,13 @@ def main():
             log(f'{args.note} {args.args}'.strip()+'\n')
         log('| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |')
         log('|:--|--:|--:|--:|--:|--:|--:|--:|')
+        if args.jobs>1:
+            lines.insert(1,f'Concurrent run, up to {args.jobs} clips at once.\n')
         for name, cmd in jobs:
+            if args.baseline and args.resume and (root/(name+'.json')).is_file() and (root/(name+'.gif')).is_file():
+                continue
             out = root/(name+'.gif')
+            print('Encoding',src.name,name,flush=True)
             start = time.perf_counter()
             run(*cmd, out)
             elapsed = time.perf_counter()-start
@@ -146,6 +162,14 @@ def main():
             flick = '—' if f is None else f'{f:.4f}'
             log(f"| {name} | {size/1000:.2f} | {100*(size/base['bytes']-1):+.2f}% | {d:.5f} | "
                 f"{d-base['d']:+.5f} | {result['p95']:.5f} | {flick} | {elapsed:.3f} |")
+
+
+        if any(line.startswith('| ') and not line.startswith('| Method') for line in lines):
+            return '\n'.join(lines)
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for result in pool.map(process, sources):
+            if result:
+                log(result)
 
 
 if __name__ == '__main__':
