@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 ap = argparse.ArgumentParser(description=__doc__)
-ap.add_argument('--prefix', default='extended-r', help='Supergif run name prefix')
+ap.add_argument('--prefix', default='final-r', help='Supergif run name prefix')
 ap.add_argument('--output', type=Path, default='REPORT.html')
 ap.add_argument('--samples', type=Path, default=Path('samples'))
 ap.add_argument('--csv', type=Path, default=Path('RESULTS.csv'))

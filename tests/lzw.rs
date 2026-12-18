@@ -153,4 +153,21 @@ mod wire {
         }
         assert_eq!(shown, repaint);
     }
+
+    #[test]
+    fn sparse_long_edges_and_single_pixel_tail() {
+        // A long constant span wants one uninterrupted dictionary.
+        // Include the last partial 256-pixel block in the winner.
+        let held = vec![255; 12_288 * 8 + 1];
+        let bytes = adaptive(&[&held], usize::MAX).unwrap();
+        assert_eq!(bytes, lzw(&held, 4096));
+        assert_eq!(expand(&bytes), held);
+        // A frequently branching nonliteral prefix exercises all three
+        // transition tables and many more than fifteen resets.
+        let mut mixed = Vec::new();
+        for i in 0..50_000 {
+            mixed.extend([255, 255, 9, (i % 251) as u8, 255, (i / 251) as u8]);
+        }
+        assert_eq!(expand(&lzw(&mixed, 511)), mixed);
+    }
 }

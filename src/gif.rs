@@ -1,4 +1,4 @@
-// GIF89a image data. Each transition maps (prefix code, next symbol) to a code.
+// GIF89a image data. Keys are (prefix code, next symbol), packed in 20 bits.
 struct Bits {
     data: Vec<u8>,
     pending: u32,
@@ -36,8 +36,7 @@ impl Bits {
 }
 
 struct Dictionary {
-    heads: [u16; 4096],
-    links: [(u8, u16); 4096],
+    table: [u32; 8192],
     transparent: [u16; 4096],
     pairs: Vec<u16>,
     epoch: u16,
@@ -47,8 +46,7 @@ struct Dictionary {
 impl Dictionary {
     fn new(x: u8) -> Self {
         Self {
-            heads: [0; 4096],
-            links: [(0, 0); 4096],
+            table: [0; 8192],
             transparent: [0; 4096],
             pairs: vec![0; 65536],
             epoch: 4096,
@@ -62,7 +60,7 @@ impl Dictionary {
             self.pairs.fill(0);
             self.epoch = 4096;
         }
-        self.heads.fill(0);
+        self.table.fill(0);
         self.transparent.fill(0);
 
         self.next = 258;
@@ -88,8 +86,8 @@ impl Dictionary {
     #[inline]
     fn extend(&mut self, x: u8, limit: u16) -> bool {
         let key = (self.prefix as u32) << 8 | x as u32;
-        // The first transition has exactly 65536 possible keys. A generation
-        // number makes reset constant time for this dense level.
+        // A literal pair uses 16 key bits. The high four bits of a slot
+        // mark its generation. Clear the whole array only on wraparound.
         if self.prefix < 256 {
             let entry = self.pairs[key as usize];
             if (entry & !4095) == self.epoch {
@@ -109,21 +107,16 @@ impl Dictionary {
                 *link = self.next;
             }
         } else {
-            // Most long phrases have zero or one opaque successor. A
-            // code is its own list node and becomes unreachable on reset.
-            let head = &mut self.heads[self.prefix as usize];
-            let mut code = *head;
-            while code != 0 {
-                let (symbol, next) = self.links[code as usize];
-                if symbol == x {
-                    self.prefix = code;
-                    return true;
-                }
-                code = next;
+            let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
+            while self.table[i] != 0 && self.table[i] >> 12 != key {
+                i = (i + 1) & 8191;
+            }
+            if self.table[i] != 0 {
+                self.prefix = (self.table[i] & 4095) as u16;
+                return true;
             }
             if self.next < limit {
-                self.links[self.next as usize] = (x, *head);
-                *head = self.next;
+                self.table[i] = (key << 12) | self.next as u32;
             }
         }
 

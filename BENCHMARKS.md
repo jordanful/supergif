@@ -4555,3 +4555,91 @@ Halve literal pair cache size by using four epoch bits and a 12-bit code
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i44 | 43.81 | -35.59% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.224 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 1029.31 | +1.26% | 0.31623 | -0.35325 | 0.48629 | 1.0075 | 1.464 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 1046.35 | -32.93% | 0.64378 | -0.07360 | 0.67947 | 0.8221 | 1.179 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 1739.25 | -11.05% | 0.90585 | -0.10379 | 0.95586 | 1.1975 | 1.181 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 73.91 | -59.98% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.225 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 686.10 | -30.91% | 0.42085 | +0.04029 | 0.50345 | 0.8720 | 1.269 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 943.76 | -23.35% | 0.42318 | +0.09574 | 0.57872 | 1.2963 | 1.261 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 3638.83 | -12.42% | 1.10226 | -0.71253 | 1.43505 | 1.5148 | 2.266 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · c4bdbe4
+
+Concurrent run, up to 4 clips at once.
+
+Replace hashed long phrases with sparse per-prefix child lists and a dense transparency path
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i45 | 43.81 | -35.59% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.197 |
+
+### Extended set · decision after iteration 45
+
+i41 halves the spacing of reset candidates, saving 11,917 bytes across eight clips. i42 adds sparse long edges for compressible regions and saves another 480 bytes. All eight reconstructed frame sequences matched i40 exactly. i43 uses a dedicated direct table for transparency after a long prefix. i44 halves the pair table to 128 KiB with four generation bits. i45 tried linked lists for long phrases. All three gave the same eight files byte for byte as i42.
+
+In separate alternating two-run comparisons on train, elephant, orbit, wiki and sunset, sums of mean elapsed seconds changed from 3.470 to 3.307 for i43, 3.342 to 3.241 for i44, and 3.256 to 3.924 for i45. Rejected i45 and restored i44. The denser search costs time relative to i38 and remains comfortably below the single-clip target.
+
+The retained quick result is 9,201.33 KB at 0.55616 DSSIM ×1000 and 0.85835 flicker, versus FFmpeg 11,163.72 / 0.73485 / 2.53830, lossy80 10,256.62 / 0.86841 / 2.64283 and gifski Q100 10,446.26 / 0.92554 / 1.28018. Gifski Q90 is smaller at 7,513.39 / 2.70396 / 1.58002.
