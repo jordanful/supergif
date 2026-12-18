@@ -100,7 +100,7 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 // Each edge starts with an empty dictionary. Include the cost of flushing
 // the pending phrase and CLEAR (or EOI) at the destination, without padding.
 fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
-    const STEP: usize = 1024;
+    const STEP: usize = 512;
     let n = pixels.len().div_ceil(STEP);
     let mut cost = vec![usize::MAX; n + 1];
     let mut from = vec![0; n + 1];
@@ -109,7 +109,7 @@ fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
         let mut dict = Dictionary::new(pixels[i * STEP]);
         let mut used = cost[i];
         let mut pos = i * STEP + 1;
-        'edge: for j in i + 1..=n.min(i + 12) {
+        'edge: for j in i + 1..=n.min(i + 24) {
             let end = (j * STEP).min(pixels.len());
             for &x in &pixels[pos..end] {
                 let (width, full) = (dict.width, dict.next == 4096);

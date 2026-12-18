@@ -692,3 +692,51 @@ Test motion limited three frame Oklab filtering for sensor noise
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i16 | 72.68 | -60.65% | 0.65030 | -0.25175 | 0.67909 | 0.0328 | 0.319 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · d34a245
+
+Use higher lightness resolution for palettes on smooth shots 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i17 | 970.37 | -37.80% | 0.74449 | +0.02711 | 0.81505 | 0.8022 | 0.705 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · d34a245
+
+Use higher lightness resolution for palettes on smooth shots 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i17 | 1733.67 | -11.33% | 0.94405 | -0.06559 | 1.00947 | 1.3102 | 0.619 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · d34a245
+
+Use higher lightness resolution for palettes on smooth shots 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i17 | 74.37 | -59.73% | 0.61010 | -0.29196 | 0.63148 | 0.0388 | 0.308 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · d34a245
+
+Contrast stronger reuse with sensor filtering --rate 1.16
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i17b | 941.19 | -39.67% | 0.79596 | +0.07859 | 0.86780 | 0.8091 | 0.667 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · d34a245
+
+Contrast stronger reuse with sensor filtering --rate 1.16
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i17b | 1720.25 | -12.02% | 0.96376 | -0.04588 | 1.02288 | 1.2815 | 0.618 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · d34a245
+
+Contrast stronger reuse with sensor filtering --rate 1.16
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i17b | 74.40 | -59.72% | 0.61144 | -0.29062 | 0.63410 | 0.0350 | 0.310 |
