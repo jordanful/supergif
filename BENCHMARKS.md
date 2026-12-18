@@ -668,3 +668,27 @@ Full validation after mask and shot changes
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i15 | 224.91 | -88.49% | 0.63773 | -0.25926 | 0.67263 | 0.0000 | 2.950 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · d724c12
+
+Test motion limited three frame Oklab filtering for sensor noise 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i16 | 928.06 | -40.51% | 0.81007 | +0.09269 | 0.88054 | 0.7889 | 0.794 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · d724c12
+
+Test motion limited three frame Oklab filtering for sensor noise 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i16 | 1718.05 | -12.13% | 0.96475 | -0.04489 | 1.02866 | 1.2973 | 0.639 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · d724c12
+
+Test motion limited three frame Oklab filtering for sensor noise 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i16 | 72.68 | -60.65% | 0.65030 | -0.25175 | 0.67909 | 0.0328 | 0.319 |

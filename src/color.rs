@@ -152,13 +152,26 @@ impl Palette {
         let pixels = data.len() / 3;
         let stride = (pixels / 90000).max(1);
         let mut state = 17u32;
-        let points: Vec<_> = data
+        let mut points: Vec<_> = data
             .chunks_exact(3 * stride)
             .map(|chunk| {
                 state = state.wrapping_mul(1664525).wrapping_add(1013904223);
                 lab(&chunk[3 * (state as usize % stride)..], lut)
             })
             .collect();
+        // Only bias training on exceptionally smooth material.  Quantization,
+        // motion tests and diffusion still use the original Oklab scale.
+        let flat = data
+            .as_chunks::<3>()
+            .0
+            .windows(2)
+            .step_by(stride)
+            .filter(|pair| distance(lab(&pair[0], lut), lab(&pair[1], lut)) < 0.5)
+            .count();
+        let boost = if flat * 5 > 4 * points.len() { 1.5 } else { 1. };
+        for p in &mut points {
+            p[0] *= boost;
+        }
         let stats = |p: &[Lab]| {
             let mut b = Bucket::default();
             for &x in p {
@@ -200,7 +213,13 @@ impl Palette {
                 }
             }
         }
-        let rgb: Vec<_> = cols.into_iter().map(srgb).collect();
+        let rgb: Vec<_> = cols
+            .into_iter()
+            .map(|mut p| {
+                p[0] /= boost;
+                srgb(p)
+            })
+            .collect();
         let cols: Vec<_> = rgb.iter().map(|p| lab(p, lut)).collect();
         Self {
             rgb,
