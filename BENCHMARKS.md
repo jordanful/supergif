@@ -3879,3 +3879,83 @@ Run global and shot-local candidates concurrently on clips with scene changes
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i37 | 43.99 | -35.32% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.210 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 1030.93 | +1.42% | 0.31623 | -0.35325 | 0.48629 | 1.0075 | 0.888 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 1048.90 | -32.77% | 0.64378 | -0.07360 | 0.67947 | 0.8221 | 0.719 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 1740.98 | -10.96% | 0.90585 | -0.10379 | 0.95586 | 1.1975 | 0.769 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 74.32 | -59.76% | 0.60395 | -0.29810 | 0.62301 | 0.0428 | 0.272 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 686.62 | -30.86% | 0.42085 | +0.04029 | 0.50345 | 0.8720 | 0.624 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 945.13 | -23.24% | 0.42318 | +0.09574 | 0.57872 | 1.2963 | 0.686 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 3643.58 | -12.31% | 1.10226 | -0.71253 | 1.43505 | 1.5148 | 1.198 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · ad1fa86
+
+Concurrent run, up to 4 clips at once.
+
+Share exact Oklab nearest searches across repeated Lloyd samples
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i38 | 43.99 | -35.32% | 0.03319 | -0.02425 | 0.04650 | 0.1137 | 0.159 |
