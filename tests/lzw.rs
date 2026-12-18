@@ -215,4 +215,15 @@ mod wire {
         assert_eq!(expand(&bits.finish()), data);
         assert_eq!(expand(&adaptive(&[&data], usize::MAX).unwrap()), data);
     }
+
+    #[test]
+    fn lossless_wildcard_only_repaints_the_canvas() {
+        let delta = [1, 2, 3, 1, 255, 3, 9, 255];
+        let opaque = [1, 2, 3, 1, 2, 3, 9, 8];
+        let mask = Dictionary::new(0).wildcard(&delta, &opaque);
+        assert_eq!(mask[4], 2);
+        for (i, &symbol) in mask.iter().enumerate() {
+            assert!(symbol == delta[i] || (delta[i] == 255 && symbol == opaque[i]));
+        }
+    }
 }

@@ -6553,3 +6553,83 @@ Pipeline finalized frames into a bounded persistent lossless compression pool wi
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i58 | 37.49 | -44.88% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.114 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 930.15 | -8.49% | 0.38077 | -0.28871 | 0.62409 | 1.0430 | 1.090 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 960.22 | -38.45% | 0.69771 | -0.01967 | 0.75629 | 0.7893 | 0.628 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 1635.10 | -16.37% | 0.94065 | -0.06899 | 1.00415 | 1.2244 | 1.017 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 72.18 | -60.92% | 0.57218 | -0.32987 | 0.58964 | 0.0480 | 0.210 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 668.04 | -32.73% | 0.42105 | +0.04049 | 0.49477 | 0.8641 | 0.640 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 909.65 | -26.12% | 0.42821 | +0.10077 | 0.59525 | 1.2908 | 0.505 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 3563.95 | -14.22% | 1.08049 | -0.73430 | 1.24832 | 1.3655 | 1.200 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · c95238c
+
+Concurrent run, up to 4 clips at once.
+
+Allow adaptive edges to defer CLEAR and charge each frozen miss twelve bits
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i59 | 37.45 | -44.94% | 0.03388 | -0.02356 | 0.04752 | 0.1125 | 0.086 |

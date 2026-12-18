@@ -88,6 +88,36 @@ impl Dictionary {
             + n.saturating_sub(2048)
             + self.after_emit() as usize
     }
+    // A zero insertion limit probes the current dictionary without
+    // changing any entries. Restore the prefix on a failed probe.
+    fn follow(&mut self, x: u8) -> bool {
+        let saved = self.prefix;
+        if self.extend(x, 0) {
+            return true;
+        }
+        self.prefix = saved;
+        false
+    }
+    fn wildcard(&mut self, delta: &[u8], opaque: &[u8]) -> Vec<u8> {
+        let mut mask = delta.to_vec();
+        self.reset(mask[0]);
+        for (x, &paint) in mask.iter_mut().zip(opaque).skip(1) {
+            if *x == 255 {
+                if self.follow(255) {
+                    continue;
+                }
+                if self.follow(paint) {
+                    *x = paint;
+                    continue;
+                }
+            }
+            let full = self.next == 4096;
+            if !self.extend(*x, 4096) && full {
+                self.reset(*x);
+            }
+        }
+        mask
+    }
     // Return false when adding this symbol requires emitting the old prefix.
     #[inline]
     fn extend(&mut self, x: u8, limit: u16) -> bool {
@@ -422,8 +452,9 @@ impl Job {
                 }
                 start = end;
             }
+            let wildcard = dict.wildcard(&rect, &opaque);
             let mut variants = vec![rect.as_slice()];
-            for alt in [&hybrid, &opaque, &runs] {
+            for alt in [&hybrid, &opaque, &runs, &wildcard] {
                 if variants.contains(&alt.as_slice()) {
                     continue;
                 }
