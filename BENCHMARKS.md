@@ -1859,3 +1859,91 @@ Set the price of a bit from shot quantization error instead of a fixed absolute 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i24 | 43.30 | -36.33% | 0.03414 | -0.02330 | 0.04923 | 0.1195 | 0.186 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 998.60 | -1.76% | 0.35651 | -0.31297 | 0.62102 | 1.0745 | 1.700 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 1040.50 | -33.31% | 0.65997 | -0.05741 | 0.69760 | 0.8433 | 0.639 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 1743.25 | -10.84% | 0.92377 | -0.08587 | 0.97326 | 1.2646 | 0.732 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 74.68 | -59.57% | 0.60222 | -0.29984 | 0.61942 | 0.0542 | 0.205 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 689.80 | -30.54% | 0.44222 | +0.06166 | 0.53271 | 0.9056 | 0.751 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 951.12 | -22.75% | 0.43127 | +0.10384 | 0.59522 | 1.3266 | 0.760 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 3569.93 | -14.08% | 1.31011 | -0.50469 | 1.71489 | 1.6430 | 1.500 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · cd4fcd4
+
+Concurrent run, up to 4 clips at once.
+
+Scale reuse and phrase thresholds with a bounded perceptual noise budget for textured motion
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i25 | 43.30 | -36.33% | 0.03414 | -0.02330 | 0.04923 | 0.1195 | 0.182 |
+
+### Extended set · decision after iteration 25
+
+The common quick set for this block contains edit, egret, elephant, orbit, sunset, surf, train and wiki. Aerial, flight and terminal remain outside the optimization loop. Baseline settings for the original three clips reuse their existing measurements. The expanded full and quick runs preserve their own reference timelines. Timings marked concurrent are for throughput and can be noisy.
+
+A four-second macOS sample of the original 480p encode found 1,287 leaf samples in nearest-color traversal, 998 in adaptive CLEAR search and 740 in LZW segment writing, out of about 3,400. The encoder has no external Rust dependencies. i21 skips provably redundant lookups. i22 replaces hashing for the first two symbols with an epoch-tagged direct table. i23 memoizes exact RGB queries when no diffusion offset is present. All three matched the previous eight quick GIFs byte for byte. For two alternating runs per build (old, new, new, old), the sum of per-clip means for train, elephant, orbit, wiki and sunset fell from 4.011 s to 2.725 s (1f7144f vs i23, with the machine otherwise in use).
+
+i24 and i25 tie reuse and LZW costs to the measured palette residual for each shot. Compared with the previous default at 8,526.79 KB / 0.74530 / 0.92587 flicker, i25 uses 9,111.17 KB / 0.59503 / 0.90391. The quality gain costs bytes. i24 remains a higher quality point at 9,258.77 / 0.57876. FFmpeg default gave 11,163.72 / 0.73485, lossy80 on that stream 10,256.62 / 0.86841, gifski Q100 10,446.26 / 0.92554 and Q90 7,513.39 / 2.70396.
