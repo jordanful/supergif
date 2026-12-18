@@ -106,90 +106,94 @@ fn encode_shot(
     while let Some((frame, mut pixels)) = frames.next() {
         let future = frames.peek().map(|(_, p)| p.as_slice());
         err.fill([0.; 3]);
-        for (i, &p) in pixels.iter().enumerate() {
-            let col = i % w;
-            let activity = color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
-                + color::distance(p, pixels[if i < w { i } else { i - w }]);
-            let strength = 0.98 * (1. - activity / 3.).max(0.);
-            let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
+        if canvas[0] != 255 && prev == pixels {
+            indices.fill(255);
+        } else {
+            for (i, &p) in pixels.iter().enumerate() {
+                let col = i % w;
+                let activity = color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
+                    + color::distance(p, pixels[if i < w { i } else { i - w }]);
+                let strength = 0.98 * (1. - activity / 3.).max(0.);
+                let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
 
-            let old = canvas[i];
-            let change = color::distance(p, prev[i]);
-            let mut penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
-            if let Some(next) = future {
-                if old != 255 {
-                    // A return to the displayed color would require paying
-                    // twice. A persistent movement can amortize this update.
-                    let shown = pal.cols[old as usize];
-                    let stay = color::distance(shown, next[i]);
-                    let follow = color::distance(p, next[i]);
-                    let scale = rate + 0.01;
-                    penalty *= 1. + 0.70 * (scale / (scale + stay) - scale / (scale + follow));
-                }
-            }
-            // The nearest possible squared error is zero. If even that cannot
-            // overcome the temporal penalty, the old index is the exact answer.
-            let old_err = if old == 255 {
-                f32::INFINITY
-            } else {
-                color::distance(x, pal.cols[old as usize])
-            };
-            let index = if old != 255 && (prev[i] == p || old_err <= penalty) {
-                old
-            } else {
-                let (idx, d) = if x == p {
-                    // Cache only unmodified queries. Full RGB tags distinguish
-                    // collisions and 255 is reserved, never an opaque result.
-                    let [r, g, b] = frame.as_chunks::<3>().0[i];
-                    let key = u32::from_le_bytes([r, g, b, 0]);
-                    let cell = &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
-                    if *cell >> 8 == key && *cell as u8 != 255 {
-                        let idx = *cell as u8;
-                        (idx, color::distance(p, pal.cols[idx as usize]))
-                    } else {
-                        let pair = pal.tree.nearest(x);
-                        *cell = (key << 8) | pair.0 as u32;
-                        pair
+                let old = canvas[i];
+                let change = color::distance(p, prev[i]);
+                let mut penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
+                if let Some(next) = future {
+                    if old != 255 {
+                        // A return to the displayed color would require paying
+                        // twice. A persistent movement can amortize this update.
+                        let shown = pal.cols[old as usize];
+                        let stay = color::distance(shown, next[i]);
+                        let follow = color::distance(p, next[i]);
+                        let scale = rate + 0.01;
+                        penalty *= 1. + 0.70 * (scale / (scale + stay) - scale / (scale + follow));
                     }
-                } else {
-                    pal.tree.nearest(x)
-                };
-                if old != 255 {
-                    // Holding has zero displayed motion. Repainting changes it
-                    // by the palette step. Compare both to source motion.
-                    let prior = pal.cols[old as usize];
-                    let ideal = std::array::from_fn(|k| prior[k] + p[k] - prev[i][k]);
-                    let extra = color::distance(ideal, pal.cols[idx as usize]) - change;
-                    penalty += (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
                 }
-                if old != 255
-                    && (old_err <= d + penalty
-                        || (change < 0.3
-                            && color::distance(p, pal.cols[old as usize])
-                                <= color::distance(p, pal.cols[idx as usize]) + penalty))
-                {
+                // The nearest possible squared error is zero. If even that cannot
+                // overcome the temporal penalty, the old index is the exact answer.
+                let old_err = if old == 255 {
+                    f32::INFINITY
+                } else {
+                    color::distance(x, pal.cols[old as usize])
+                };
+                let index = if old != 255 && (prev[i] == p || old_err <= penalty) {
                     old
                 } else {
-                    idx
-                }
-            };
-            indices[i] = if index == old { 255 } else { index };
-            targets[i] = rdo::Target {
-                x,
-                penalty,
-                smooth: strength,
-            };
-            if strength > 0. {
-                for j in 0..3 {
-                    let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
-                    if col + 1 < w {
-                        err[i + 1][j] += 7. * e;
-                        err[i + w + 1][j] += e;
+                    let (idx, d) = if x == p {
+                        // Cache only unmodified queries. Full RGB tags distinguish
+                        // collisions and 255 is reserved, never an opaque result.
+                        let [r, g, b] = frame.as_chunks::<3>().0[i];
+                        let key = u32::from_le_bytes([r, g, b, 0]);
+                        let cell = &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
+                        if *cell >> 8 == key && *cell as u8 != 255 {
+                            let idx = *cell as u8;
+                            (idx, color::distance(p, pal.cols[idx as usize]))
+                        } else {
+                            let pair = pal.tree.nearest(x);
+                            *cell = (key << 8) | pair.0 as u32;
+                            pair
+                        }
+                    } else {
+                        pal.tree.nearest(x)
+                    };
+                    if old != 255 {
+                        // Holding has zero displayed motion. Repainting changes it
+                        // by the palette step. Compare both to source motion.
+                        let prior = pal.cols[old as usize];
+                        let ideal = std::array::from_fn(|k| prior[k] + p[k] - prev[i][k]);
+                        let extra = color::distance(ideal, pal.cols[idx as usize]) - change;
+                        penalty += (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
                     }
-                    if col > 0 {
-                        err[i + w - 1][j] += 3. * e;
+                    if old != 255
+                        && (old_err <= d + penalty
+                            || (change < 0.3
+                                && color::distance(p, pal.cols[old as usize])
+                                    <= color::distance(p, pal.cols[idx as usize]) + penalty))
+                    {
+                        old
+                    } else {
+                        idx
                     }
-                    err[i + w][j] += 5. * e;
+                };
+                indices[i] = if index == old { 255 } else { index };
+                targets[i] = rdo::Target {
+                    x,
+                    penalty,
+                    smooth: strength,
+                };
+                if strength > 0. {
+                    for j in 0..3 {
+                        let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
+                        if col + 1 < w {
+                            err[i + 1][j] += 7. * e;
+                            err[i + w + 1][j] += e;
+                        }
+                        if col > 0 {
+                            err[i + w - 1][j] += 3. * e;
+                        }
+                        err[i + w][j] += 5. * e;
+                    }
                 }
             }
         }
