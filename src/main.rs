@@ -10,17 +10,36 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
     let mut out = Gif::new(w, h, &pal.rgb);
     let mut canvas = vec![255; w * h];
     let mut indices = vec![0; w * h];
+    let mut prev = vec![[0.; 3]; w * h];
+    let mut err = vec![[0.; 3]; w * h + w + 2];
     for frame in src.chunks_exact(3 * w * h) {
-        for (i, rgb) in frame.chunks_exact(3).enumerate() {
-            let p = lab(rgb, &lut);
-            let (index, dist) = pal.tree.nearest(p);
-            if canvas[i] != 255 && color::distance(p, pal.cols[canvas[i] as usize]) <= dist + 0.75 {
-                indices[i] = 255;
-                continue;
+        err.fill([0.; 3]);
+        let mut pixels: Vec<_> = frame.chunks_exact(3).map(|rgb| lab(rgb, &lut)).collect();
+        for (i, &p) in pixels.iter().enumerate() {
+            let activity = color::distance(p, pixels[i.saturating_sub(1)])
+                + color::distance(p, pixels[i.saturating_sub(w)]);
+            let strength = 0.98 * (1. - activity / 6.).max(0.);
+            let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
+            let (mut index, d) = pal.tree.nearest(x);
+            let old = canvas[i];
+            if old != 255
+                && (prev[i] == p || color::distance(x, pal.cols[old as usize]) <= d + 0.75)
+            {
+                index = old;
             }
-            indices[i] = if canvas[i] == index { 255 } else { index };
+            indices[i] = if index == old { 255 } else { index };
             canvas[i] = index;
+            if strength > 0. {
+                for j in 0..3 {
+                    let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
+                    err[i + 1][j] += 7. * e;
+                    err[i + w - 1][j] += 3. * e;
+                    err[i + w][j] += 5. * e;
+                    err[i + w + 1][j] += e;
+                }
+            }
         }
+        std::mem::swap(&mut pixels, &mut prev);
         out.frame(&indices, 100 / fps);
     }
     out.finish()

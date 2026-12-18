@@ -84,3 +84,27 @@ Global Oklab palette, nearest colors, exact index deltas
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i01 | 58.69 | -68.22% | 2.44752 | +1.54547 | 2.50819 | 0.0900 | 0.245 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 35fa5db
+
+Bound temporal reuse by excess Oklab squared error 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i02 | 1058.37 | -32.16% | 0.67085 | -0.04653 | 0.69875 | 0.9196 | 0.445 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 35fa5db
+
+Bound temporal reuse by excess Oklab squared error 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i02 | 1791.77 | -8.36% | 0.87528 | -0.13436 | 0.90484 | 1.3541 | 0.375 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 35fa5db
+
+Bound temporal reuse by excess Oklab squared error 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i02 | 57.19 | -69.04% | 2.41624 | +1.51418 | 2.44697 | 0.0404 | 0.240 |
