@@ -4,6 +4,31 @@ All clips use an identical 20 fps RGB24 reference. Quick runs use up to 40 frame
 
 Apple Silicon, FFmpeg 9.1, gifsicle 1.99 (-O3 --lossy=80), gifski 1.34.0, dssim-core 3.5.1.
 
+## Release comparison
+
+[Interactive curves by clip and metric](REPORT.html) · [Method and reproduction](README.md)
+
+The full corpus consists of three five-second videos. These are total decimal KB and unweighted means of per-clip errors. Each row was measured directly.
+
+| Method | KB | DSSIM ×1000 | Flicker |
+|:--|--:|--:|--:|
+| Supergif 0.45 | 43629.51 | 0.84822 | 0.75476 |
+| **Supergif 1** | **42436.14** | **0.91677** | **0.69204** |
+| Supergif 2 | 39428.56 | 1.09219 | 0.66015 |
+| Supergif 3 | 36985.19 | 1.29497 | 0.64417 |
+| Supergif 5 | 33921.38 | 1.72377 | 0.63329 |
+| Supergif 8 | 30789.55 | 2.51808 | 0.60517 |
+| ff-256-sierra2_4a | 52964.88 | 1.09581 | 3.00507 |
+| lossy80-256-sierra2_4a | 50507.78 | 1.19295 | 3.03559 |
+| ff-256-none | 44281.52 | 1.93436 | 0.74688 |
+| lossy80-256-none | 41974.75 | 2.03511 | 0.80266 |
+| gifski-100 | 49897.03 | 1.02535 | 1.52999 |
+| gifski-90 | 40282.21 | 2.50660 | 1.74258 |
+
+On the 854×480 clip, the default ran in 12.06 seconds on CPU. All release runs used the same encoder source as e2a7b4b. Some run hashes differ because tests and utilities were added during the sweep. The starred release run involved test files only. All 1,800 release images passed layout, frame count, bounds and 5 cs delay checks. The separate hard-cut verification used 20 local tables for 40 images. The generated orbit clip is especially favorable for delta coding. Do not generalize its savings to camera footage.
+
+## Observations
+
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · f6ae3f1
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
@@ -63,7 +88,7 @@ Apple Silicon, FFmpeg 9.1, gifsicle 1.99 (-O3 --lossy=80), gifski 1.34.0, dssim-
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 8b5fe6d
 
-Global Oklab palette, nearest colors, exact index deltas 
+Global Oklab palette, nearest colors, exact index deltas
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -71,7 +96,7 @@ Global Oklab palette, nearest colors, exact index deltas
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 8b5fe6d
 
-Global Oklab palette, nearest colors, exact index deltas 
+Global Oklab palette, nearest colors, exact index deltas
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -79,7 +104,7 @@ Global Oklab palette, nearest colors, exact index deltas
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 8b5fe6d
 
-Global Oklab palette, nearest colors, exact index deltas 
+Global Oklab palette, nearest colors, exact index deltas
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -87,7 +112,7 @@ Global Oklab palette, nearest colors, exact index deltas
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 35fa5db
 
-Bound temporal reuse by excess Oklab squared error 
+Bound temporal reuse by excess Oklab squared error
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -95,7 +120,7 @@ Bound temporal reuse by excess Oklab squared error
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 35fa5db
 
-Bound temporal reuse by excess Oklab squared error 
+Bound temporal reuse by excess Oklab squared error
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -103,7 +128,7 @@ Bound temporal reuse by excess Oklab squared error
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 35fa5db
 
-Bound temporal reuse by excess Oklab squared error 
+Bound temporal reuse by excess Oklab squared error
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -111,7 +136,7 @@ Bound temporal reuse by excess Oklab squared error
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9ff34c3
 
-Diffuse Oklab errors in locally smooth regions with locked static pixels 
+Diffuse Oklab errors in locally smooth regions with locked static pixels
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -119,7 +144,7 @@ Diffuse Oklab errors in locally smooth regions with locked static pixels
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9ff34c3
 
-Diffuse Oklab errors in locally smooth regions with locked static pixels 
+Diffuse Oklab errors in locally smooth regions with locked static pixels
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -127,7 +152,7 @@ Diffuse Oklab errors in locally smooth regions with locked static pixels
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9ff34c3
 
-Diffuse Oklab errors in locally smooth regions with locked static pixels 
+Diffuse Oklab errors in locally smooth regions with locked static pixels
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -135,7 +160,7 @@ Diffuse Oklab errors in locally smooth regions with locked static pixels
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 82eaac8
 
-Choose the smallest exact LZW stream across four CLEAR schedules per rectangle 
+Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -143,7 +168,7 @@ Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 82eaac8
 
-Choose the smallest exact LZW stream across four CLEAR schedules per rectangle 
+Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -151,7 +176,7 @@ Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 82eaac8
 
-Choose the smallest exact LZW stream across four CLEAR schedules per rectangle 
+Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -159,7 +184,7 @@ Choose the smallest exact LZW stream across four CLEAR schedules per rectangle
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9ace58b
 
-Try compact local tables on sparse crops including the full palette overhead 
+Try compact local tables on sparse crops including the full palette overhead
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -167,7 +192,7 @@ Try compact local tables on sparse crops including the full palette overhead
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9ace58b
 
-Try compact local tables on sparse crops including the full palette overhead 
+Try compact local tables on sparse crops including the full palette overhead
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -175,7 +200,7 @@ Try compact local tables on sparse crops including the full palette overhead
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9ace58b
 
-Try compact local tables on sparse crops including the full palette overhead 
+Try compact local tables on sparse crops including the full palette overhead
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -244,7 +269,7 @@ On the quick set i04 uses 2,972.79 KB in total with mean DSSIM ×1000 of 0.70816
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 85f52ee
 
-Compare transparent and opaque rectangle encodings losslessly 
+Compare transparent and opaque rectangle encodings losslessly
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -252,7 +277,7 @@ Compare transparent and opaque rectangle encodings losslessly
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 85f52ee
 
-Compare transparent and opaque rectangle encodings losslessly 
+Compare transparent and opaque rectangle encodings losslessly
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -260,7 +285,7 @@ Compare transparent and opaque rectangle encodings losslessly
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 85f52ee
 
-Compare transparent and opaque rectangle encodings losslessly 
+Compare transparent and opaque rectangle encodings losslessly
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -268,7 +293,7 @@ Compare transparent and opaque rectangle encodings losslessly
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · ee36b86
 
-Penalize changes to the displayed canvas in low motion areas and stop error at row edges 
+Penalize changes to the displayed canvas in low motion areas and stop error at row edges
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -276,7 +301,7 @@ Penalize changes to the displayed canvas in low motion areas and stop error at r
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · ee36b86
 
-Penalize changes to the displayed canvas in low motion areas and stop error at row edges 
+Penalize changes to the displayed canvas in low motion areas and stop error at row edges
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -284,7 +309,7 @@ Penalize changes to the displayed canvas in low motion areas and stop error at r
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · ee36b86
 
-Penalize changes to the displayed canvas in low motion areas and stop error at row edges 
+Penalize changes to the displayed canvas in low motion areas and stop error at row edges
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -292,7 +317,7 @@ Penalize changes to the displayed canvas in low motion areas and stop error at r
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 62308ff
 
-Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check 
+Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -300,7 +325,7 @@ Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte 
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 62308ff
 
-Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check 
+Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -308,7 +333,7 @@ Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte 
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 62308ff
 
-Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check 
+Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte check
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -316,7 +341,7 @@ Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte 
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · b4c0c06
 
-Weight Oklab lightness 1.45 times more to preserve fine luminance detail 
+Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -324,7 +349,7 @@ Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · b4c0c06
 
-Weight Oklab lightness 1.45 times more to preserve fine luminance detail 
+Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -332,7 +357,7 @@ Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · b4c0c06
 
-Weight Oklab lightness 1.45 times more to preserve fine luminance detail 
+Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -340,7 +365,7 @@ Weight Oklab lightness 1.45 times more to preserve fine luminance detail
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · ddfd3f5
 
-Expose a rate control and tune temporal and LZW costs together for balanced rate 
+Expose a rate control and tune temporal and LZW costs together for balanced rate
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -348,7 +373,7 @@ Expose a rate control and tune temporal and LZW costs together for balanced rate
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · ddfd3f5
 
-Expose a rate control and tune temporal and LZW costs together for balanced rate 
+Expose a rate control and tune temporal and LZW costs together for balanced rate
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -356,7 +381,7 @@ Expose a rate control and tune temporal and LZW costs together for balanced rate
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · ddfd3f5
 
-Expose a rate control and tune temporal and LZW costs together for balanced rate 
+Expose a rate control and tune temporal and LZW costs together for balanced rate
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -464,7 +489,7 @@ Full resolution operating point --rate 4
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 7e525fa
 
-Reduce dither shimmer by testing near-static reuse against the undiffused target 
+Reduce dither shimmer by testing near-static reuse against the undiffused target
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -472,7 +497,7 @@ Reduce dither shimmer by testing near-static reuse against the undiffused target
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 7e525fa
 
-Reduce dither shimmer by testing near-static reuse against the undiffused target 
+Reduce dither shimmer by testing near-static reuse against the undiffused target
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -480,7 +505,7 @@ Reduce dither shimmer by testing near-static reuse against the undiffused target
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 7e525fa
 
-Reduce dither shimmer by testing near-static reuse against the undiffused target 
+Reduce dither shimmer by testing near-static reuse against the undiffused target
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -488,7 +513,7 @@ Reduce dither shimmer by testing near-static reuse against the undiffused target
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · c0d2bfd
 
-Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid 
+Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -496,7 +521,7 @@ Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · c0d2bfd
 
-Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid 
+Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -504,7 +529,7 @@ Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · c0d2bfd
 
-Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid 
+Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024 pixel grid
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -531,7 +556,7 @@ Optimize CLEAR placement by dynamic programming over actual bit counts on a 1024
 
 ### quick · cut.mkv (cf26fd8f54a5) · 320×180, 40 frames · 0c8fc46
 
-Single global table before scene partitioning 
+Single global table before scene partitioning
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -539,7 +564,7 @@ Single global table before scene partitioning
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 92460f9
 
-Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost 
+Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -547,7 +572,7 @@ Train shot palettes across hard cuts and accept local tables only after charging
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 92460f9
 
-Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost 
+Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -555,7 +580,7 @@ Train shot palettes across hard cuts and accept local tables only after charging
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 92460f9
 
-Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost 
+Train shot palettes across hard cuts and accept local tables only after charging their full serialized cost
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -563,7 +588,7 @@ Train shot palettes across hard cuts and accept local tables only after charging
 
 ### quick · cut.mkv (cf26fd8f54a5) · 320×180, 40 frames · 92460f9
 
-Shot partition and local tables 
+Shot partition and local tables
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -619,7 +644,7 @@ Compare a 256-entry palette at a similar total size --rate 2.4
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · f372959
 
-Repaint isolated transparent gaps only when the final LZW stream shrinks 
+Repaint isolated transparent gaps only when the final LZW stream shrinks
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -627,7 +652,7 @@ Repaint isolated transparent gaps only when the final LZW stream shrinks
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · f372959
 
-Repaint isolated transparent gaps only when the final LZW stream shrinks 
+Repaint isolated transparent gaps only when the final LZW stream shrinks
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -635,7 +660,7 @@ Repaint isolated transparent gaps only when the final LZW stream shrinks
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · f372959
 
-Repaint isolated transparent gaps only when the final LZW stream shrinks 
+Repaint isolated transparent gaps only when the final LZW stream shrinks
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -647,7 +672,7 @@ i11 trades a little DSSIM for lower static-region flicker and rate. i12 saves by
 
 ### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 83ba188
 
-Full validation after mask and shot changes 
+Full validation after mask and shot changes
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -655,7 +680,7 @@ Full validation after mask and shot changes
 
 ### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 83ba188
 
-Full validation after mask and shot changes 
+Full validation after mask and shot changes
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -663,7 +688,7 @@ Full validation after mask and shot changes
 
 ### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 83ba188
 
-Full validation after mask and shot changes 
+Full validation after mask and shot changes
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -671,7 +696,7 @@ Full validation after mask and shot changes
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · d724c12
 
-Test motion limited three frame Oklab filtering for sensor noise 
+Test motion limited three frame Oklab filtering for sensor noise
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -679,7 +704,7 @@ Test motion limited three frame Oklab filtering for sensor noise
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · d724c12
 
-Test motion limited three frame Oklab filtering for sensor noise 
+Test motion limited three frame Oklab filtering for sensor noise
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -687,7 +712,7 @@ Test motion limited three frame Oklab filtering for sensor noise
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · d724c12
 
-Test motion limited three frame Oklab filtering for sensor noise 
+Test motion limited three frame Oklab filtering for sensor noise
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -695,7 +720,7 @@ Test motion limited three frame Oklab filtering for sensor noise
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · d34a245
 
-Use higher lightness resolution for palettes on smooth shots 
+Use higher lightness resolution for palettes on smooth shots
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -703,7 +728,7 @@ Use higher lightness resolution for palettes on smooth shots
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · d34a245
 
-Use higher lightness resolution for palettes on smooth shots 
+Use higher lightness resolution for palettes on smooth shots
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -711,7 +736,7 @@ Use higher lightness resolution for palettes on smooth shots
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · d34a245
 
-Use higher lightness resolution for palettes on smooth shots 
+Use higher lightness resolution for palettes on smooth shots
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -743,7 +768,7 @@ Contrast stronger reuse with sensor filtering --rate 1.16
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 3a5ddcd
 
-Double CLEAR search resolution and preserve all previous segment choices 
+Double CLEAR search resolution and preserve all previous segment choices
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -751,7 +776,7 @@ Double CLEAR search resolution and preserve all previous segment choices
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 3a5ddcd
 
-Double CLEAR search resolution and preserve all previous segment choices 
+Double CLEAR search resolution and preserve all previous segment choices
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -759,7 +784,7 @@ Double CLEAR search resolution and preserve all previous segment choices
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 3a5ddcd
 
-Double CLEAR search resolution and preserve all previous segment choices 
+Double CLEAR search resolution and preserve all previous segment choices
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -767,7 +792,7 @@ Double CLEAR search resolution and preserve all previous segment choices
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 83be179
 
-Allow the CLEAR optimizer to consider the smallest repaint alternative 
+Allow the CLEAR optimizer to consider the smallest repaint alternative
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -775,7 +800,7 @@ Allow the CLEAR optimizer to consider the smallest repaint alternative
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 83be179
 
-Allow the CLEAR optimizer to consider the smallest repaint alternative 
+Allow the CLEAR optimizer to consider the smallest repaint alternative
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -783,7 +808,7 @@ Allow the CLEAR optimizer to consider the smallest repaint alternative
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 83be179
 
-Allow the CLEAR optimizer to consider the smallest repaint alternative 
+Allow the CLEAR optimizer to consider the smallest repaint alternative
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -791,7 +816,7 @@ Allow the CLEAR optimizer to consider the smallest repaint alternative
 
 ### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · e2a7b4b
 
-Limit diffusion near moving texture and protect low activity gradients 
+Limit diffusion near moving texture and protect low activity gradients
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -799,7 +824,7 @@ Limit diffusion near moving texture and protect low activity gradients
 
 ### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · e2a7b4b
 
-Limit diffusion near moving texture and protect low activity gradients 
+Limit diffusion near moving texture and protect low activity gradients
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -807,7 +832,7 @@ Limit diffusion near moving texture and protect low activity gradients
 
 ### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · e2a7b4b
 
-Limit diffusion near moving texture and protect low activity gradients 
+Limit diffusion near moving texture and protect low activity gradients
 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -960,3 +985,35 @@ Release sweep --rate 8
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | release-r8 | 219.16 | -88.78% | 0.70787 | -0.18912 | 0.85673 | 0.0000 | 2.753 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 0f2d0cb
+
+Verify unchanged scores after metric iteration cleanup
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| verify | 961.43 | -38.38% | 0.76554 | +0.04816 | 0.84115 | 0.7951 | 0.742 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 0f2d0cb
+
+Verify unchanged scores after metric iteration cleanup
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| verify | 1733.59 | -11.34% | 0.93458 | -0.07506 | 0.98748 | 1.2495 | 0.737 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 0f2d0cb
+
+Verify unchanged scores after metric iteration cleanup
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| verify | 73.71 | -60.09% | 0.61107 | -0.29099 | 0.63535 | 0.0367 | 0.320 |
+
+### quick · cut.mkv (cf26fd8f54a5) · 320×180, 40 frames · 0f2d0cb
+
+Confirm local palette path on release build
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| verify | 874.05 | -3.78% | 0.73722 | -1.14761 | 0.94140 | 0.5007 | 1.153 |
