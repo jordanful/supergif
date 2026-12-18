@@ -28,7 +28,11 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             let change = color::distance(p, prev[i]);
             let penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
             if old != 255
-                && (prev[i] == p || color::distance(x, pal.cols[old as usize]) <= d + penalty)
+                && (prev[i] == p
+                    || color::distance(x, pal.cols[old as usize]) <= d + penalty
+                    || (change < 0.3
+                        && color::distance(p, pal.cols[old as usize])
+                            <= color::distance(p, pal.cols[index as usize]) + penalty))
             {
                 index = old;
             }
@@ -87,7 +91,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rate = if argv.len() == 8 {
         argv[6].parse()?
     } else {
-        2.0
+        1.0
     };
     if !(0.0..=12.0).contains(&rate) {
         return Err("rate must be in 0..12".into());
