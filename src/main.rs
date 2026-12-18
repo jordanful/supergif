@@ -63,14 +63,21 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
         let cost = error + bytes.len() as f64 * 8. * (0.02 + 0.11 * rate as f64);
         (bytes, cost)
     };
-    let global = try_partition(&[0, src.len()]);
-    if cuts.len() > 2 {
-        let local = try_partition(&cuts);
-        if local.1 < global.1 {
-            return local.0;
-        }
+    let full = || try_partition(&[0, src.len()]);
+    if cuts.len() == 2 {
+        return full().0;
     }
-    global.0
+    // No canvas or dictionary is shared by the two complete alternatives.
+    std::thread::scope(|scope| {
+        let handle = scope.spawn(full);
+        let local = try_partition(&cuts);
+        let global = handle.join().unwrap();
+        if local.1 < global.1 {
+            local.0
+        } else {
+            global.0
+        }
+    })
 }
 
 fn encode_shot(
