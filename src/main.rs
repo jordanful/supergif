@@ -5,7 +5,7 @@ use color::{lab, linear_table, Palette};
 use gif::Gif;
 use std::{env, fs};
 
-fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
+fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     let lut = linear_table();
     let pal = Palette::train(src, &lut);
     let mut out = Gif::new(w, h, &pal.rgb);
@@ -26,7 +26,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
             let (mut index, d) = pal.tree.nearest(x);
             let old = canvas[i];
             let change = color::distance(p, prev[i]);
-            let penalty = 0.75 + 2.0 / (1. + change * 4.);
+            let penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
             if old != 255
                 && (prev[i] == p || color::distance(x, pal.cols[old as usize]) <= d + penalty)
             {
@@ -59,7 +59,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
                 colors: &pal.cols,
                 targets: &targets,
                 canvas: &mut canvas,
-                lambda: 0.11,
+                lambda: 0.11 * rate,
             },
             100 / fps,
         );
@@ -68,8 +68,8 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8]) -> Vec<u8> {
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let argv: Vec<_> = env::args().collect();
-    if argv.len() != 6 {
-        return Err("Usage: supergif WIDTH HEIGHT FPS input.rgb output.gif".into());
+    if argv.len() != 6 && (argv.len() != 8 || argv[5] != "--rate") {
+        return Err("Usage: supergif WIDTH HEIGHT FPS input.rgb [--rate 0..12] output.gif".into());
     }
     let w: usize = argv[1].parse()?;
     let h: usize = argv[2].parse()?;
@@ -84,7 +84,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if src.is_empty() || src.len() % (w * h * 3) != 0 {
         return Err("expected complete RGB24 frames".into());
     }
-    let gif = encode(w, h, fps, &src);
-    fs::write(&argv[5], gif)?;
+    let rate = if argv.len() == 8 {
+        argv[6].parse()?
+    } else {
+        2.0
+    };
+    if !(0.0..=12.0).contains(&rate) {
+        return Err("rate must be in 0..12".into());
+    }
+    let gif = encode(w, h, fps, &src, rate);
+    fs::write(argv.last().unwrap(), gif)?;
     Ok(())
 }

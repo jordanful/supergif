@@ -313,3 +313,27 @@ Greedy Oklab RDO on live dictionary edges with exact emitted code cost and byte 
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i08 | 73.77 | -60.06% | 0.64411 | -0.25794 | 0.66823 | 0.0454 | 0.307 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · b4c0c06
+
+Weight Oklab lightness 1.45 times more to preserve fine luminance detail 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i09 | 1130.71 | -27.53% | 0.71307 | -0.00431 | 0.74495 | 0.8491 | 0.556 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · b4c0c06
+
+Weight Oklab lightness 1.45 times more to preserve fine luminance detail 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i09 | 1861.92 | -4.77% | 0.94323 | -0.06641 | 0.97470 | 1.4760 | 0.493 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · b4c0c06
+
+Weight Oklab lightness 1.45 times more to preserve fine luminance detail 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i09 | 76.17 | -58.76% | 0.49290 | -0.40915 | 0.50604 | 0.0728 | 0.289 |
