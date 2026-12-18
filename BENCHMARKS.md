@@ -132,3 +132,27 @@ Diffuse Oklab errors in locally smooth regions with locked static pixels
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i03 | 78.48 | -57.51% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.315 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 82eaac8
+
+Choose the smallest exact LZW stream across four CLEAR schedules per rectangle 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i04 | 1080.92 | -30.72% | 0.62346 | -0.09392 | 0.64766 | 0.9507 | 0.705 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 82eaac8
+
+Choose the smallest exact LZW stream across four CLEAR schedules per rectangle 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i04 | 1814.53 | -7.20% | 0.86179 | -0.14785 | 0.89431 | 1.8039 | 0.409 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 82eaac8
+
+Choose the smallest exact LZW stream across four CLEAR schedules per rectangle 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i04 | 77.34 | -58.12% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.312 |
