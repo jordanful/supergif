@@ -66,11 +66,15 @@ def measure(root, gif, w, h, n, strict):
                 flicker=flicker if count else None, static=int(count))
 
 
-def baselines(root, w, h):
+def baselines(root, w, h, dense=False):
     inp = ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-framerate', 20,
            '-i', root/'ref.rgb']
-    for k, dith in [(256,'sierra2_4a'), (128,'sierra2_4a'), (64,'sierra2_4a'),
-                    (256,'bayer'), (256,'none')]:
+    settings = [(256, 'sierra2_4a'), (128, 'sierra2_4a'), (64, 'sierra2_4a'),
+                (256, 'bayer'), (256, 'none')]
+    if dense:
+        settings += [(k, d) for k in range(224, 0, -32) for d in ('none', 'sierra2_4a')
+                     if (k, d) not in settings]
+    for k, dith in settings:
         name = f'ff-{k}-{dith}'
         graph = f'split[a][b];[a]palettegen=max_colors={k}[p];[b][p]paletteuse=dither={dith}'
         yield name, [*FF, *inp, '-filter_complex', graph, '-loop', 0]
@@ -78,7 +82,7 @@ def baselines(root, w, h):
                                                  root/(name+'.gif'), '-o']
     if shutil.which('gifski'):
         run(*FF, *inp, '-compression_level', 1, root/'f%06d.png')
-        for q in [90, 75, 50, 100]:
+        for q in [90, 75, 50, 100] + ([95, 98, 99] if dense else []):
             yield f'gifski-{q}', ['gifski', '-q', '-r', '20', '-W', w, '-H', h,
                                   '-Q', q, *sorted(root.glob('f*.png')), '-o']
         for f in root.glob('f*.png'):
@@ -96,6 +100,8 @@ def main():
     ap.add_argument('--samples', type=Path, default='/samples' if Path('/samples').is_dir() else 'samples')
     ap.add_argument('--quick', action='store_true', help='first 40 frames, at most 320 pixels wide')
     ap.add_argument('--baseline', action='store_true')
+    ap.add_argument('--dense', action='store_true',
+                    help='expand baseline palette and quality sweeps for BD-rate')
     ap.add_argument('--name', help='experiment name, one path component')
     ap.add_argument('--note', default='')
     ap.add_argument('--only', help='restrict to a single clip by stem')
@@ -104,6 +110,8 @@ def main():
     ap.add_argument('--development', action='store_true', help='omit aerial, flight and terminal holdouts')
     ap.add_argument('--args', default='', help='extra encoder arguments, e.g. --args="--rate 2"')
     args = ap.parse_args()
+    if args.dense and not args.baseline:
+        ap.error('--dense requires --baseline')
     if not args.baseline and (not args.name or Path(args.name).name != args.name or args.name.startswith(('ff-', 'lossy80-', 'gifski-'))):
         ap.error('provide --baseline or --name NAME')
     sources = sorted(s for s in args.samples.rglob('*') if s.is_file()
@@ -133,7 +141,7 @@ def main():
         root.mkdir(exist_ok=True, parents=True)
         w,h,n = prepare(src, root, args.quick)
         if args.baseline:
-            jobs = baselines(root, w, h)
+            jobs = baselines(root, w, h, args.dense)
         else:
             if not (root/'ff-256-sierra2_4a.json').exists():
                 ap.error(f'run --baseline with the same sample and resolution before scoring {src}')
