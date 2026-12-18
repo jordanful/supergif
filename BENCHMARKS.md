@@ -644,3 +644,27 @@ Repaint isolated transparent gaps only when the final LZW stream shrinks
 ### Decision after iteration 15
 
 i11 trades a little DSSIM for lower static-region flicker and rate. i12 saves bytes at identical decoded quality. i13 makes no change to single shots. On the separate hard-cut sample, the new local-palette path trades 17.5% more bytes for 45.2% less DSSIM and less flicker. Rejected i14 since i14b improved all three aggregate measurements. i15 saves another 1.83 KB without a quality change. On the three quick clips it totals 2,776.89 KB with mean DSSIM ×1000 of 0.77815 and flicker 0.71502. FFmpeg default, its lossy80 derivative and gifski Q100 respectively measured 3,700.09 / 0.87636, 3,587.15 / 0.93026 and 3,510.87 / 1.26232.
+
+### full · egret.mkv (528cde313cbb) · 640×368, 100 frames · 83ba188
+
+Full validation after mask and shot changes 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i15 | 7571.40 | -42.45% | 0.98287 | -0.07386 | 1.12260 | 0.7405 | 5.588 |
+
+### full · elephant.mkv (d474844ef844) · 854×480, 100 frames · 83ba188
+
+Full validation after mask and shot changes 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i15 | 34853.95 | -7.93% | 1.18220 | -0.15151 | 1.29189 | 1.4091 | 9.458 |
+
+### full · orbit.mkv (888c4362a17f) · 640×360, 100 frames · 83ba188
+
+Full validation after mask and shot changes 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i15 | 224.91 | -88.49% | 0.63773 | -0.25926 | 0.67263 | 0.0000 | 2.950 |

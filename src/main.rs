@@ -13,7 +13,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     for (t, frame) in src.chunks_exact(stride).enumerate() {
         let mut hist = [0usize; 1024];
         let sample = (w * h / 1024).max(1);
-        for rgb in frame.chunks_exact(3).step_by(sample) {
+        for rgb in frame.as_chunks::<3>().0.iter().step_by(sample) {
             let [l, a, b] = lab(rgb, &lut);
             let bin = |x: f32| ((x / 6. + 4.) as usize).min(7);
             hist[((l * 0.15) as usize).min(15) * 64 + bin(a) * 8 + bin(b)] += 1;
@@ -75,10 +75,30 @@ fn encode_shot(
     let mut indices = vec![0; w * h];
     let mut prev = vec![[0.; 3]; w * h];
     let mut err = vec![[0.; 3]; w * h + w + 2];
-    for frame in src.chunks_exact(3 * w * h) {
+    let decode = |frame: &[u8]| {
+        frame
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|rgb| lab(rgb, &lut))
+            .collect::<Vec<_>>()
+    };
+    let mut look = src.chunks_exact(3 * w * h).map(decode).peekable();
+    while let Some(mut pixels) = look.next() {
         err.fill([0.; 3]);
-        let mut pixels: Vec<_> = frame.chunks_exact(3).map(|rgb| lab(rgb, &lut)).collect();
-        for (i, &p) in pixels.iter().enumerate() {
+
+        let next = look.peek();
+        for (i, &raw) in pixels.iter().enumerate() {
+            let mut p = raw;
+            if let Some(next) = next {
+                let delta = color::distance(prev[i], raw).max(color::distance(next[i], raw));
+                if canvas[i] != 255 && delta < 4. {
+                    let blend = 0.25 * (1. - delta / 4.);
+                    for j in 0..3 {
+                        p[j] += blend * (prev[i][j] + next[i][j] - 2. * raw[j]);
+                    }
+                }
+            }
             let col = i % w;
             let activity = color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
                 + color::distance(p, pixels[if i < w { i } else { i - w }]);
@@ -86,10 +106,10 @@ fn encode_shot(
             let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
             let (mut index, d) = pal.tree.nearest(x);
             let old = canvas[i];
-            let change = color::distance(p, prev[i]);
+            let change = color::distance(raw, prev[i]);
             let penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
             if old != 255
-                && (prev[i] == p
+                && (prev[i] == raw
                     || color::distance(x, pal.cols[old as usize]) <= d + penalty
                     || (change < 0.3
                         && color::distance(p, pal.cols[old as usize])
