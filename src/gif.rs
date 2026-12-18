@@ -1,3 +1,9 @@
+use std::{
+    collections::VecDeque,
+    sync::{mpsc, Arc, Mutex},
+    thread,
+};
+
 // GIF89a image data. Keys are (prefix code, next symbol), packed in 20 bits.
 struct Bits {
     data: Vec<u8>,
@@ -150,6 +156,7 @@ fn write_segment(
     bits.put(terminator, dict.after_emit());
 }
 
+#[cfg(test)]
 fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
     let mut bits = Bits::start();
     write_segment(&mut bits, &mut Dictionary::new(0), pixels, limit, 257);
@@ -160,7 +167,11 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 // the pending phrase and CLEAR (or EOI) at the destination, without padding.
 // Mask variants must all produce the same displayed colors. A reset is a
 // legal splice point: neither the dictionary nor the bit width crosses it.
+#[cfg(test)]
 fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
+    adaptive_with(&mut Dictionary::new(0), variants, bound)
+}
+fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     let len = variants[0].len();
     const STEP: usize = 256;
     let n = len.div_ceil(STEP);
@@ -182,64 +193,46 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
             (2 + k - MAX_STEPS) * MAX_STEPS
         }
     };
-    let simulate = |offset: usize, rows: &mut [Row]| {
-        let mut dict = Dictionary::new(0);
-        let mut reached = vec![0; variants.len()];
-        for (k, row) in rows.iter_mut().enumerate() {
-            let i = k + offset;
-            let count = if i.is_multiple_of(MAX_STEPS) {
-                MAX_STEPS + LONG
-            } else {
-                MAX_STEPS
-            };
-            for (mask, pixels) in variants.iter().enumerate() {
-                // Include the symbol that ended the earlier parse. Without it,
-                // a different continuation could keep that dictionary alive.
-                let start = i * STEP;
-                if let Some(other) =
-                    (0..mask).find(|&m| variants[m][start..reached[m]] == pixels[start..reached[m]])
-                {
-                    reached[mask] = reached[other];
-                    continue;
+    let mut reached = vec![0; variants.len()];
+    for (i, row) in edges.iter_mut().enumerate() {
+        let count = if i.is_multiple_of(MAX_STEPS) {
+            MAX_STEPS + LONG
+        } else {
+            MAX_STEPS
+        };
+        for (mask, pixels) in variants.iter().enumerate() {
+            // Include the symbol that ended the earlier parse. Without it,
+            // a different continuation could keep that dictionary alive.
+            let start = i * STEP;
+            if let Some(other) =
+                (0..mask).find(|&m| variants[m][start..reached[m]] == pixels[start..reached[m]])
+            {
+                reached[mask] = reached[other];
+                continue;
+            }
+            reached[mask] = len.min((i + length(count - 1)) * STEP);
+            dict.reset(pixels[i * STEP]);
+            let mut pos = i * STEP + 1;
+            'edge: for (delta, edge) in row.iter_mut().take(count).enumerate() {
+                if pos >= len && delta != 0 {
+                    break;
                 }
-                reached[mask] = len.min((i + length(count - 1)) * STEP);
-                dict.reset(pixels[i * STEP]);
-                let mut pos = i * STEP + 1;
-                'edge: for (delta, edge) in row.iter_mut().take(count).enumerate() {
-                    if pos >= len && delta != 0 {
-                        break;
+                let end = ((i + length(delta)) * STEP).min(len);
+                for (offset, &x) in pixels[pos..end].iter().enumerate() {
+                    let full = dict.next == 4096;
+                    if !dict.extend(x, 4096) && full {
+                        reached[mask] = pos + offset + 1;
+                        break 'edge;
                     }
-                    let end = ((i + length(delta)) * STEP).min(len);
-                    for (offset, &x) in pixels[pos..end].iter().enumerate() {
-                        let full = dict.next == 4096;
-                        if !dict.extend(x, 4096) && full {
-                            reached[mask] = pos + offset + 1;
-                            break 'edge;
-                        }
-                    }
-                    pos = end;
-                    let bits = dict.segment_bits();
-                    debug_assert!(bits < u16::MAX as usize);
-                    if bits < edge.0 as usize {
-                        *edge = (bits as u16, mask as u8);
-                    }
+                }
+                pos = end;
+                let bits = dict.segment_bits();
+                debug_assert!(bits < u16::MAX as usize);
+                if bits < edge.0 as usize {
+                    *edge = (bits as u16, mask as u8);
                 }
             }
         }
-    };
-    if n >= 64 {
-        let chunk = n.div_ceil(4);
-        std::thread::scope(|scope| {
-            let mut pieces = edges.chunks_mut(chunk);
-            let first = pieces.next().unwrap();
-            for (i, rows) in pieces.enumerate() {
-                let f = &simulate;
-                scope.spawn(move || f((i + 1) * chunk, rows));
-            }
-            simulate(0, first);
-        });
-    } else {
-        simulate(0, &mut edges);
     }
     for (i, row) in edges.iter().enumerate() {
         for (k, &(bits, mask)) in row.iter().enumerate() {
@@ -265,12 +258,11 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
         end = start;
     }
     let mut bits = Bits::start();
-    let mut dict = Dictionary::new(0);
     for (start, end, mask) in segments.into_iter().rev() {
         let pixels = variants[mask];
         write_segment(
             &mut bits,
-            &mut dict,
+            dict,
             &pixels[start..end],
             4096,
             if end == pixels.len() { 257 } else { 256 },
@@ -321,9 +313,11 @@ impl Plan {
         }
         best
     }
-    fn materialize(self, variants: &[&[u8]]) -> Vec<u8> {
-        adaptive(variants, self.bytes).unwrap_or_else(|| {
-            let data = lzw(variants[self.mask], self.limit);
+    fn materialize(self, dict: &mut Dictionary, variants: &[&[u8]]) -> Vec<u8> {
+        adaptive_with(dict, variants, self.bytes).unwrap_or_else(|| {
+            let mut bits = Bits::start();
+            write_segment(&mut bits, dict, variants[self.mask], self.limit, 257);
+            let data = bits.finish();
             debug_assert_eq!(data.len(), self.bytes);
             data
         })
@@ -369,131 +363,21 @@ impl Rect {
     }
 }
 
-pub struct Gif {
-    pub bytes: Vec<u8>,
-    width: usize,
-    local: Vec<u8>,
+struct Job {
+    rect: Vec<u8>,
+    opaque: Option<Vec<u8>>,
+    plan: Plan,
+    result: mpsc::Sender<Vec<u8>>,
 }
-impl Gif {
-    fn word(&mut self, n: usize) {
-        self.bytes.extend_from_slice(&(n as u16).to_le_bytes());
-    }
-    pub fn new(w: usize, h: usize, pal: &[[u8; 3]]) -> Self {
-        let mut gif = Self {
-            bytes: b"GIF89a".to_vec(),
-            width: w,
-            local: Vec::new(),
-        };
-        gif.word(w);
-        gif.word(h);
-        gif.bytes.extend([0xf7, 0, 0]);
-        for &c in pal {
-            gif.bytes.extend(c);
-        }
-        gif.bytes.resize(13 + 768, 0);
-        gif.bytes
-            .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
-        gif
-    }
-    pub fn use_global(&mut self) {
-        self.local.clear();
-    }
-    pub fn set_local(&mut self, pal: &[[u8; 3]]) {
-        self.local.clear();
-        for &rgb in pal {
-            self.local.extend(rgb);
-        }
-        self.local.resize(768, 0);
-    }
-    fn image(&mut self, area: Rect, data: &[u8], delay: usize, use_local: bool) {
-        self.bytes.extend([0x21, 0xf9, 4, 5]);
-        self.word(delay);
-        self.bytes.extend([255, 0, 0x2c]);
-        for v in [area.x, area.y, area.width, area.height] {
-            self.word(v);
-        }
-        if use_local && !self.local.is_empty() {
-            self.bytes.push(0x87);
-            self.bytes.extend_from_slice(&self.local);
-        } else {
-            self.bytes.push(0);
-        }
-        self.bytes.push(8);
-        for block in data.chunks(255) {
-            self.bytes.push(block.len() as u8);
-            self.bytes.extend_from_slice(block);
-        }
-        self.bytes.push(0);
-    }
-    fn hold(&mut self, delay: usize) {
-        // Leave the whole canvas alone. Index 255 is valid in the GCT
-        // even when adjacent frames use a local palette.
-        let mut bits = Bits::start();
-        bits.put(255, 9);
-        bits.put(257, 9);
-        self.image(
-            Rect {
-                x: 0,
-                y: 0,
-                width: 1,
-                height: 1,
-            },
-            &bits.finish(),
-            delay,
-            false,
-        );
-    }
-    pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
-        let w = self.width;
-        let Some(mut area) = Rect::bounds(data, w) else {
-            return self.hold(delay);
-        };
-        let mut rect = area.copy(data, w);
-        let mut dict = Dictionary::new(0);
-        let mut plan = Plan::price(&mut dict, &rect, 0, usize::MAX);
-        if model.lambda > 0. {
-            let mut candidate = rect.clone();
-            let distortion = model.refine(&mut candidate, area.positions(w));
-            // Refinement may turn the outermost updates into transparent holds.
-            // Compare the new rectangle with the original using its own dimensions.
-            let inner = Rect::bounds(&candidate, area.width);
-            let frame_cost = |n: usize| n + n.div_ceil(255);
-            if inner.is_none() {
-                let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
-                if distortion < model.lambda * 8. * saving as f32 {
-                    return self.hold(delay);
-                }
-            } else if let Some(crop) = inner {
-                if crop.width != area.width || crop.height != area.height {
-                    candidate = crop.copy(&candidate, area.width);
-                }
-                let refined = Plan::price(&mut dict, &candidate, 0, usize::MAX);
-                if distortion
-                    + model.lambda
-                        * 8.
-                        * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
-                    < 0.
-                {
-                    area = Rect {
-                        x: area.x + crop.x,
-                        y: area.y + crop.y,
-                        ..crop
-                    };
-                    plan = refined;
-                    rect = candidate;
-                }
-            }
-        }
-        for (&idx, i) in rect.iter().zip(area.positions(w)) {
-            if idx != 255 {
-                model.canvas[i] = idx;
-            }
-        }
-        let skipped = rect.contains(&255);
-        let encoded = if !skipped {
-            plan.materialize(&[&rect])
-        } else {
-            let opaque: Vec<_> = area.positions(w).map(|i| model.canvas[i]).collect();
+impl Job {
+    fn compress(self, dict: &mut Dictionary) {
+        let Self {
+            rect,
+            opaque,
+            mut plan,
+            result,
+        } = self;
+        let data = if let Some(opaque) = opaque {
             let mut hybrid = rect.clone();
             let mut pos = 0;
             while pos < rect.len() {
@@ -529,17 +413,213 @@ impl Gif {
                 if variants.contains(&alt.as_slice()) {
                     continue;
                 }
-                let flat = Plan::price(&mut dict, alt, variants.len(), plan.bytes);
+                let flat = Plan::price(dict, alt, variants.len(), plan.bytes);
                 if flat.bytes < plan.bytes {
                     plan = flat;
                 }
                 variants.push(alt.as_slice());
             }
-            plan.materialize(&variants)
+            plan.materialize(dict, &variants)
+        } else {
+            plan.materialize(dict, &[&rect])
         };
-        self.image(area, &encoded, delay, true);
+        // The encoder may have been dropped on a different worker's panic.
+        let _ = result.send(data);
+    }
+}
+
+struct Pending {
+    area: Rect,
+    local: Vec<u8>,
+    delay: usize,
+    result: mpsc::Receiver<Vec<u8>>,
+}
+
+pub struct Gif {
+    jobs: mpsc::SyncSender<Job>,
+    workers: Vec<thread::JoinHandle<()>>,
+    pending: VecDeque<Pending>,
+    dict: Box<Dictionary>,
+    pub bytes: Vec<u8>,
+    width: usize,
+    local: Vec<u8>,
+}
+impl Gif {
+    fn word(&mut self, n: usize) {
+        self.bytes.extend_from_slice(&(n as u16).to_le_bytes());
+    }
+    pub fn new(w: usize, h: usize, pal: &[[u8; 3]], count: usize) -> Self {
+        let (jobs, rx) = mpsc::sync_channel::<Job>(count);
+        let queue = Arc::new(Mutex::new(rx));
+        let workers = (0..count)
+            .map(|_| {
+                let queue = Arc::clone(&queue);
+                thread::spawn(move || {
+                    let mut scratch = Dictionary::new(0);
+                    loop {
+                        let job = queue.lock().unwrap().recv();
+                        let Ok(job) = job else {
+                            break;
+                        };
+                        job.compress(&mut scratch);
+                    }
+                })
+            })
+            .collect();
+        let mut gif = Self {
+            jobs,
+            workers,
+            pending: VecDeque::new(),
+            dict: Box::new(Dictionary::new(0)),
+            bytes: b"GIF89a".to_vec(),
+            width: w,
+            local: Vec::new(),
+        };
+        gif.word(w);
+        gif.word(h);
+        gif.bytes.extend([0xf7, 0, 0]);
+        for &c in pal {
+            gif.bytes.extend(c);
+        }
+        gif.bytes.resize(13 + 768, 0);
+        gif.bytes
+            .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
+        gif
+    }
+    pub fn use_global(&mut self) {
+        self.local.clear();
+    }
+    pub fn set_local(&mut self, pal: &[[u8; 3]]) {
+        self.local.clear();
+        for &rgb in pal {
+            self.local.extend(rgb);
+        }
+        self.local.resize(768, 0);
+    }
+    fn image(&mut self, area: Rect, data: &[u8], delay: usize, local: &[u8]) {
+        self.bytes.extend([0x21, 0xf9, 4, 5]);
+        self.word(delay);
+        self.bytes.extend([255, 0, 0x2c]);
+        for v in [area.x, area.y, area.width, area.height] {
+            self.word(v);
+        }
+        if !local.is_empty() {
+            self.bytes.push(0x87);
+            self.bytes.extend_from_slice(local);
+        } else {
+            self.bytes.push(0);
+        }
+        self.bytes.push(8);
+        for block in data.chunks(255) {
+            self.bytes.push(block.len() as u8);
+            self.bytes.extend_from_slice(block);
+        }
+        self.bytes.push(0);
+    }
+    fn hold(&mut self, delay: usize) {
+        self.flush();
+        // Leave the whole canvas alone. Index 255 is valid in the GCT
+        // even when adjacent frames use a local palette.
+        let mut bits = Bits::start();
+        bits.put(255, 9);
+        bits.put(257, 9);
+        self.image(
+            Rect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+            &bits.finish(),
+            delay,
+            &[],
+        );
+    }
+    pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
+        let w = self.width;
+        let Some(mut area) = Rect::bounds(data, w) else {
+            return self.hold(delay);
+        };
+        let mut rect = area.copy(data, w);
+        let dict = &mut self.dict;
+        let mut plan = Plan::price(dict, &rect, 0, usize::MAX);
+        if model.lambda > 0. {
+            let mut candidate = rect.clone();
+            let distortion = model.refine(&mut candidate, area.positions(w));
+            // Refinement may turn the outermost updates into transparent holds.
+            // Compare the new rectangle with the original using its own dimensions.
+            let inner = Rect::bounds(&candidate, area.width);
+            let frame_cost = |n: usize| n + n.div_ceil(255);
+            if inner.is_none() {
+                let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
+                if distortion < model.lambda * 8. * saving as f32 {
+                    return self.hold(delay);
+                }
+            } else if let Some(crop) = inner {
+                if crop.width != area.width || crop.height != area.height {
+                    candidate = crop.copy(&candidate, area.width);
+                }
+                let refined = Plan::price(dict, &candidate, 0, usize::MAX);
+                if distortion
+                    + model.lambda
+                        * 8.
+                        * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
+                    < 0.
+                {
+                    area = Rect {
+                        x: area.x + crop.x,
+                        y: area.y + crop.y,
+                        ..crop
+                    };
+                    plan = refined;
+                    rect = candidate;
+                }
+            }
+        }
+        for (&idx, i) in rect.iter().zip(area.positions(w)) {
+            if idx != 255 {
+                model.canvas[i] = idx;
+            }
+        }
+        // No references into the live canvas may escape to the workers.
+        let opaque = rect
+            .contains(&255)
+            .then(|| area.positions(w).map(|i| model.canvas[i]).collect());
+        let (tx, rx) = mpsc::channel();
+        self.jobs
+            .send(Job {
+                rect,
+                opaque,
+                plan,
+                result: tx,
+            })
+            .unwrap();
+        self.pending.push_back(Pending {
+            area,
+            local: self.local.clone(),
+            delay,
+            result: rx,
+        });
+        if self.pending.len() >= self.workers.len() * 2 {
+            self.emit_next();
+        }
+    }
+    fn emit_next(&mut self) {
+        let next = self.pending.pop_front().unwrap();
+        let bytes = next.result.recv().unwrap();
+        self.image(next.area, &bytes, next.delay, &next.local);
+    }
+    fn flush(&mut self) {
+        while !self.pending.is_empty() {
+            self.emit_next();
+        }
     }
     pub fn finish(mut self) -> Vec<u8> {
+        self.flush();
+        drop(self.jobs);
+        for worker in self.workers {
+            worker.join().unwrap();
+        }
         self.bytes.push(0x3b);
         self.bytes
     }

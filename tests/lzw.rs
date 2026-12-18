@@ -173,7 +173,7 @@ mod wire {
 
     #[test]
     fn local_hold_has_no_palette_or_canvas_effect() {
-        let mut gif = Gif::new(4, 3, &[[1, 2, 3]]);
+        let mut gif = Gif::new(4, 3, &[[1, 2, 3]], 1);
         gif.set_local(&[[4, 5, 6]]);
         let mut canvas = [0; 12];
         let start = gif.bytes.len();

@@ -49,6 +49,11 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     // candidates pay the same price for a bit, including local tables.
     let reference = Palette::train(src, &lut);
     let rate = rate * (reference.noise / 1.15).clamp(0.10, 1.85);
+    let competing = cuts.len() > 2 && !reference.exact;
+    let cpus = std::thread::available_parallelism().map_or(1, usize::from);
+    let workers = (cpus / if competing { 2 } else { 1 })
+        .saturating_sub(1)
+        .clamp(1, 8);
     let try_partition = |bounds: &[usize]| {
         // A GIF global table can be used by any image without a local
         // table, even when the first image itself needs a local table.
@@ -60,7 +65,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             local_table = Palette::train(&src[longest[0]..longest[1]], &lut);
             &local_table
         };
-        let mut gif = Gif::new(w, h, &global.rgb);
+        let mut gif = Gif::new(w, h, &global.rgb, workers);
         let mut error = 0.;
         for pair in bounds.windows(2) {
             let slice = &src[pair[0]..pair[1]];
@@ -80,7 +85,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
         (bytes, cost)
     };
     let full = || try_partition(&[0, src.len()]);
-    if cuts.len() == 2 || reference.exact {
+    if !competing {
         return full().0;
     }
     // No canvas or dictionary is shared by the two complete alternatives.
