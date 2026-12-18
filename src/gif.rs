@@ -37,6 +37,8 @@ impl Bits {
 
 struct Dictionary {
     table: [u32; 8192],
+    pairs: Vec<u32>,
+    epoch: u32,
     width: u8,
     next: u16,
     prefix: u16,
@@ -45,10 +47,23 @@ impl Dictionary {
     fn new(x: u8) -> Self {
         Self {
             table: [0; 8192],
+            pairs: vec![0; 65536],
+            epoch: 4096,
             width: 9,
             next: 258,
             prefix: x as u16,
         }
+    }
+    fn reset(&mut self, x: u8) {
+        self.epoch = self.epoch.wrapping_add(4096);
+        if self.epoch == 0 {
+            self.pairs.fill(0);
+            self.epoch = 4096;
+        }
+        self.table.fill(0);
+        self.width = 9;
+        self.next = 258;
+        self.prefix = x as u16;
     }
     fn after_emit(&self) -> u8 {
         self.width + u8::from(self.next == 1 << self.width && self.width < 12)
@@ -57,17 +72,32 @@ impl Dictionary {
     #[inline]
     fn extend(&mut self, x: u8, limit: u16) -> bool {
         let key = (self.prefix as u32) << 8 | x as u32;
-        let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
-        while self.table[i] != 0 && self.table[i] >> 12 != key {
-            i = (i + 1) & 8191;
-        }
-        if self.table[i] != 0 {
-            self.prefix = (self.table[i] & 4095) as u16;
-            return true;
+        // The first transition has exactly 65536 possible keys. A generation
+        // number makes reset constant time for this dense level.
+        if self.prefix < 256 {
+            let entry = self.pairs[key as usize];
+            if (entry & !4095) == self.epoch {
+                self.prefix = (entry & 4095) as u16;
+                return true;
+            }
+            if self.next < limit {
+                self.pairs[key as usize] = self.epoch | self.next as u32;
+            }
+        } else {
+            let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
+            while self.table[i] != 0 && self.table[i] >> 12 != key {
+                i = (i + 1) & 8191;
+            }
+            if self.table[i] != 0 {
+                self.prefix = (self.table[i] & 4095) as u16;
+                return true;
+            }
+            if self.next < limit {
+                self.table[i] = (key << 12) | self.next as u32;
+            }
         }
         self.width = self.after_emit();
         if self.next < limit {
-            self.table[i] = (key << 12) | self.next as u32;
             self.next += 1;
         }
         self.prefix = x as u16;
@@ -83,7 +113,7 @@ fn write_segment(bits: &mut Bits, pixels: &[u8], limit: u16, terminator: u16) {
             bits.put(prefix, width);
             if full {
                 bits.put(256, dict.width);
-                dict = Dictionary::new(x);
+                dict.reset(x);
             }
         }
     }
@@ -105,8 +135,9 @@ fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
     let mut cost = vec![usize::MAX; n + 1];
     let mut from = vec![0; n + 1];
     cost[0] = 9;
+    let mut dict = Dictionary::new(0);
     for i in 0..n {
-        let mut dict = Dictionary::new(pixels[i * STEP]);
+        dict.reset(pixels[i * STEP]);
         let mut used = cost[i];
         let mut pos = i * STEP + 1;
         'edge: for j in i + 1..=n.min(i + 24) {

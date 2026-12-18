@@ -1244,3 +1244,121 @@ Unmodified encoder, extended development set
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i20ref | 32.66 | -51.98% | 0.05511 | -0.00234 | 0.14592 | 0.1214 | 0.259 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 860.30 | -15.37% | 0.62485 | -0.04463 | 0.89564 | 1.1529 | 1.972 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 961.43 | -38.38% | 0.76554 | +0.04816 | 0.84115 | 0.7951 | 0.784 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 1733.59 | -11.34% | 0.93458 | -0.07506 | 0.98748 | 1.2495 | 0.922 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 73.71 | -60.09% | 0.61107 | -0.29099 | 0.63535 | 0.0367 | 0.260 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 548.30 | -44.79% | 0.80777 | +0.42721 | 0.98556 | 0.8979 | 0.715 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 678.99 | -44.85% | 0.89129 | +0.56385 | 1.18987 | 1.3908 | 0.854 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 3637.81 | -12.44% | 1.27222 | -0.54258 | 1.69788 | 1.7627 | 2.537 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 9987f70
+
+Concurrent run, up to 4 clips at once.
+
+Skip nearest search when nonnegative error guarantees canvas reuse
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i21 | 32.66 | -51.98% | 0.05511 | -0.00234 | 0.14592 | 0.1214 | 0.166 |
+
+### quick · terminal.mkv (be9b7b602eef) · 320×180, 40 frames · 02a8042
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| ff-256-sierra2_4a | 94.50 | +0.00% | 0.01578 | +0.00000 | 0.01696 | 0.0414 | 0.071 |
+| lossy80-256-sierra2_4a | 44.04 | -53.40% | 0.57675 | +0.56097 | 0.76065 | 0.3386 | 0.032 |
+| ff-128-sierra2_4a | 83.16 | -12.00% | 0.01992 | +0.00414 | 0.02194 | 0.0439 | 0.069 |
+| lossy80-128-sierra2_4a | 36.02 | -61.88% | 0.60014 | +0.58436 | 0.75029 | 0.2974 | 0.033 |
+| ff-64-sierra2_4a | 66.81 | -29.30% | 0.03325 | +0.01747 | 0.03669 | 0.0513 | 0.068 |
+| lossy80-64-sierra2_4a | 29.81 | -68.46% | 0.69828 | +0.68250 | 0.84169 | 0.3125 | 0.031 |
+| ff-256-bayer | 100.18 | +6.01% | 0.62566 | +0.60988 | 0.67160 | 0.0416 | 0.042 |
+| lossy80-256-bayer | 50.76 | -46.28% | 1.20388 | +1.18810 | 1.35117 | 0.2358 | 0.035 |
+| ff-256-none | 94.27 | -0.24% | 0.01580 | +0.00002 | 0.01717 | 0.0397 | 0.040 |
+| lossy80-256-none | 43.84 | -53.61% | 0.58045 | +0.56467 | 0.69656 | 0.3408 | 0.033 |
+| gifski-90 | 65.92 | -30.24% | 0.40638 | +0.39060 | 0.48419 | 0.3191 | 0.046 |
+| gifski-75 | 49.24 | -47.89% | 0.97726 | +0.96148 | 1.16896 | 0.3892 | 0.048 |
+| gifski-50 | 22.17 | -76.54% | 3.05737 | +3.04159 | 3.83544 | 0.3946 | 0.044 |
+| gifski-100 | 101.04 | +6.93% | 0.01835 | +0.00257 | 0.02690 | 0.0863 | 0.047 |
+
+### full · terminal.mkv (be9b7b602eef) · 640×360, 100 frames · 02a8042
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| ff-256-sierra2_4a | 495.65 | +0.00% | 0.01441 | +0.00000 | 0.02002 | 0.0220 | 0.412 |
+| lossy80-256-sierra2_4a | 247.50 | -50.07% | 0.23621 | +0.22181 | 0.37499 | 0.2661 | 0.151 |
+| ff-128-sierra2_4a | 451.27 | -8.95% | 0.01998 | +0.00558 | 0.02778 | 0.0239 | 0.411 |
+| lossy80-128-sierra2_4a | 214.52 | -56.72% | 0.26891 | +0.25451 | 0.39779 | 0.2640 | 0.169 |
+| ff-64-sierra2_4a | 363.55 | -26.65% | 0.03021 | +0.01581 | 0.04346 | 0.0266 | 0.417 |
+| lossy80-64-sierra2_4a | 178.69 | -63.95% | 0.28146 | +0.26705 | 0.45123 | 0.2849 | 0.246 |
+| ff-256-bayer | 510.27 | +2.95% | 0.54402 | +0.52961 | 0.69231 | 0.0222 | 0.202 |
+| lossy80-256-bayer | 273.81 | -44.76% | 0.96611 | +0.95170 | 1.03131 | 0.3471 | 0.196 |
+| ff-256-none | 493.70 | -0.39% | 0.01466 | +0.00025 | 0.02068 | 0.0206 | 0.176 |
+| lossy80-256-none | 246.22 | -50.32% | 0.25742 | +0.24301 | 0.39184 | 0.2594 | 0.188 |
+| gifski-90 | 433.77 | -12.49% | 0.21267 | +0.19826 | 0.23661 | 0.2779 | 0.236 |
+| gifski-75 | 347.81 | -29.83% | 0.58405 | +0.56965 | 0.67442 | 0.3812 | 0.269 |
+| gifski-50 | 134.15 | -72.93% | 1.30526 | +1.29086 | 2.04308 | 0.2689 | 0.278 |
+| gifski-100 | 734.30 | +48.15% | 0.01697 | +0.00257 | 0.02009 | 0.1085 | 0.241 |
