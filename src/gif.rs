@@ -317,6 +317,45 @@ impl Plan {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Rect {
+    x: usize,
+    y: usize,
+    width: usize,
+    height: usize,
+}
+impl Rect {
+    fn bounds(data: &[u8], w: usize) -> Option<Self> {
+        let (mut l, mut r, mut t, mut b) = (w, 0, data.len() / w, 0);
+        for (y, row) in data.chunks_exact(w).enumerate() {
+            if let Some(x) = row.iter().position(|&v| v != 255) {
+                l = l.min(x);
+                t = t.min(y);
+                b = y + 1;
+                r = r.max(row.iter().rposition(|&v| v != 255).unwrap() + 1);
+            }
+        }
+        (b != 0).then(|| Self {
+            x: l,
+            y: t,
+            width: r - l,
+            height: b - t,
+        })
+    }
+    fn positions(self, w: usize) -> impl Iterator<Item = usize> {
+        (self.y..self.y + self.height)
+            .flat_map(move |y| y * w + self.x..y * w + self.x + self.width)
+    }
+    fn copy(self, data: &[u8], w: usize) -> Vec<u8> {
+        let mut rect = Vec::with_capacity(self.width * self.height);
+        for y in self.y..self.y + self.height {
+            let start = y * w + self.x;
+            rect.extend_from_slice(&data[start..start + self.width]);
+        }
+        rect
+    }
+}
+
 pub struct Gif {
     pub bytes: Vec<u8>,
     width: usize,
@@ -353,57 +392,93 @@ impl Gif {
         }
         self.local.resize(768, 0);
     }
-    pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
-        let w = self.width;
-        let (mut l, mut r, mut t, mut b) = (w, 0, data.len() / w, 0);
-        for (y, row) in data.chunks_exact(w).enumerate() {
-            if let Some(x) = row.iter().position(|&v| v != 255) {
-                l = l.min(x);
-                t = t.min(y);
-                b = y + 1;
-                r = r.max(row.iter().rposition(|&v| v != 255).unwrap() + 1);
-            }
-        }
-        if b == 0 {
-            (l, r, t, b) = (0, 1, 0, 1);
-        }
-        self.bytes.extend([0x21, 0xf9, 4, 5]); // leave in place, transparent index 255
+    fn image(&mut self, area: Rect, data: &[u8], delay: usize, use_local: bool) {
+        self.bytes.extend([0x21, 0xf9, 4, 5]);
         self.word(delay);
         self.bytes.extend([255, 0, 0x2c]);
-        for v in [l, t, r - l, b - t] {
+        for v in [area.x, area.y, area.width, area.height] {
             self.word(v);
         }
-        self.bytes
-            .push(if self.local.is_empty() { 0 } else { 0x87 });
-        self.bytes.extend_from_slice(&self.local);
-        self.bytes.push(8);
-        let mut rect = Vec::with_capacity((r - l) * (b - t));
-        for y in t..b {
-            rect.extend_from_slice(&data[y * w + l..y * w + r]);
+        if use_local && !self.local.is_empty() {
+            self.bytes.push(0x87);
+            self.bytes.extend_from_slice(&self.local);
+        } else {
+            self.bytes.push(0);
         }
+        self.bytes.push(8);
+        for block in data.chunks(255) {
+            self.bytes.push(block.len() as u8);
+            self.bytes.extend_from_slice(block);
+        }
+        self.bytes.push(0);
+    }
+    fn hold(&mut self, delay: usize) {
+        // Leave the whole canvas alone. Index 255 is valid in the GCT
+        // even when adjacent frames use a local palette.
+        let mut bits = Bits::start();
+        bits.put(255, 9);
+        bits.put(257, 9);
+        self.image(
+            Rect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+            &bits.finish(),
+            delay,
+            false,
+        );
+    }
+    pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
+        let w = self.width;
+        let Some(mut area) = Rect::bounds(data, w) else {
+            return self.hold(delay);
+        };
+        let mut rect = area.copy(data, w);
         let mut dict = Dictionary::new(0);
         let mut plan = Plan::price(&mut dict, &rect, 0, usize::MAX);
-        let positions = || (t..b).flat_map(|y| y * w + l..y * w + r);
         let mut candidate = rect.clone();
-        let distortion = model.refine(&mut candidate, positions());
-        let refined = Plan::price(&mut dict, &candidate, 0, usize::MAX);
-        let bytes = |n: usize| n + n.div_ceil(255);
-        if distortion + model.lambda * 8. * (bytes(refined.bytes) as f32 - bytes(plan.bytes) as f32)
-            < 0.
-        {
-            plan = refined;
-            rect = candidate;
+        let distortion = model.refine(&mut candidate, area.positions(w));
+        // Refinement may turn the outermost updates into transparent holds.
+        // Compare the new rectangle with the original using its own dimensions.
+        let inner = Rect::bounds(&candidate, area.width);
+        let frame_cost = |n: usize| n + n.div_ceil(255);
+        if inner.is_none() {
+            let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
+            if distortion < model.lambda * 8. * saving as f32 {
+                return self.hold(delay);
+            }
+        } else if let Some(crop) = inner {
+            if crop.width != area.width || crop.height != area.height {
+                candidate = crop.copy(&candidate, area.width);
+            }
+            let refined = Plan::price(&mut dict, &candidate, 0, usize::MAX);
+            if distortion
+                + model.lambda
+                    * 8.
+                    * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
+                < 0.
+            {
+                area = Rect {
+                    x: area.x + crop.x,
+                    y: area.y + crop.y,
+                    ..crop
+                };
+                plan = refined;
+                rect = candidate;
+            }
         }
-        for (&idx, i) in rect.iter().zip(positions()) {
+        for (&idx, i) in rect.iter().zip(area.positions(w)) {
             if idx != 255 {
                 model.canvas[i] = idx;
             }
         }
-        let skipped = rect.iter().filter(|&&x| x == 255).count();
-        let encoded = if skipped == 0 {
+        let skipped = rect.contains(&255);
+        let encoded = if !skipped {
             plan.materialize(&[&rect])
         } else {
-            let opaque: Vec<_> = positions().map(|i| model.canvas[i]).collect();
+            let opaque: Vec<_> = area.positions(w).map(|i| model.canvas[i]).collect();
             let mut hybrid = rect.clone();
             let mut pos = 0;
             while pos < rect.len() {
@@ -447,11 +522,7 @@ impl Gif {
             }
             plan.materialize(&variants)
         };
-        for block in encoded.chunks(255) {
-            self.bytes.push(block.len() as u8);
-            self.bytes.extend_from_slice(block);
-        }
-        self.bytes.push(0);
+        self.image(area, &encoded, delay, true);
     }
     pub fn finish(mut self) -> Vec<u8> {
         self.bytes.push(0x3b);

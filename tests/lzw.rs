@@ -170,4 +170,32 @@ mod wire {
         }
         assert_eq!(expand(&lzw(&mixed, 511)), mixed);
     }
+
+    #[test]
+    fn local_hold_has_no_palette_or_canvas_effect() {
+        let mut gif = Gif::new(4, 3, &[[1, 2, 3]]);
+        gif.set_local(&[[4, 5, 6]]);
+        let mut canvas = [0; 12];
+        let start = gif.bytes.len();
+        gif.frame(
+            &[255; 12],
+            crate::rdo::Model {
+                colors: &[[0.; 3]],
+                canvas: &mut canvas,
+                targets: &[],
+                lambda: 0.,
+            },
+            5,
+        );
+        let frame = &gif.bytes[start..];
+        assert_eq!(frame.len(), 25);
+        assert_eq!(&frame[13..20], &[1, 0, 1, 0, 0, 8, 4]);
+        assert_eq!(expand(&frame[20..24]), [255]);
+        assert_eq!(canvas, [0; 12]);
+        assert_eq!(gif.local.len(), 768);
+        let mask = [255, 255, 255, 255, 255, 2, 1, 255, 255, 255, 255, 255];
+        let r = Rect::bounds(&mask, 4).unwrap();
+        assert_eq!(r.positions(4).collect::<Vec<_>>(), [5, 6]);
+        assert_eq!(r.copy(&mask, 4), [2, 1]);
+    }
 }
