@@ -32,7 +32,7 @@ mod wire {
             } else if code == 257 {
                 assert!(!prev.is_empty());
                 assert_eq!(pos.div_ceil(8), stream.len());
-                if pos % 8 != 0 {
+                if !pos.is_multiple_of(8) {
                     assert_eq!(stream[pos / 8] >> (pos % 8), 0);
                 }
                 return out;
