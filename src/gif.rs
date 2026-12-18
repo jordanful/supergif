@@ -244,10 +244,11 @@ impl Gif {
             for y in t..b {
                 opaque.extend_from_slice(&model.canvas[y * w + l..y * w + r]);
             }
+            let mut alt = None;
             if skipped * 2 < rect.len() {
                 let flat = compress(&opaque);
-                if flat.len() < encoded.len() {
-                    encoded = flat;
+                if flat.len() < encoded.len() + encoded.len() / 50 {
+                    alt = Some(flat);
                 }
             }
             let mut pos = 0;
@@ -264,9 +265,18 @@ impl Gif {
                     rect[start..pos].copy_from_slice(&opaque[start..pos]);
                 }
             }
-            let hybrid = compress(&rect);
-            if hybrid.len() < encoded.len() {
-                encoded = hybrid;
+            let mut hybrid = compress(&rect);
+            if let Some(flat) = alt {
+                if flat.len() < hybrid.len() {
+                    hybrid = flat;
+                    rect = opaque;
+                }
+            }
+            if hybrid.len() <= encoded.len() + encoded.len() / 50 {
+                adaptive(&rect, &mut hybrid);
+                if hybrid.len() < encoded.len() {
+                    encoded = hybrid;
+                }
             }
         }
         for block in encoded.chunks(255) {
