@@ -142,6 +142,16 @@ impl Bucket {
     }
 }
 
+// One deterministic sample per stratum. Using the high product avoids
+// periodic low LCG bits when the interval size is a power of two.
+pub fn samples(pixels: usize, stride: usize) -> impl Iterator<Item = usize> {
+    let mut state = 17u32;
+    (0..pixels).step_by(stride).map(move |base| {
+        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+        base + ((u128::from(state) * (pixels - base).min(stride) as u128) >> 32) as usize
+    })
+}
+
 pub struct Palette {
     pub rgb: Vec<Rgb>,
     pub tree: Tree,
@@ -152,23 +162,17 @@ impl Palette {
     pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
         let pixels = data.len() / 3;
         let stride = (pixels / 90000).max(1);
-        let mut state = 17u32;
-        let mut points: Vec<_> = data
-            .chunks_exact(3 * stride)
-            .map(|chunk| {
-                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
-                lab(&chunk[3 * (state as usize % stride)..], lut)
+        let rgb = data.as_chunks::<3>().0;
+        let mut flat = 0;
+        let mut points: Vec<_> = samples(pixels, stride)
+            .map(|i| {
+                let p = lab(&rgb[i], lut);
+                if i + 1 < pixels && distance(p, lab(&rgb[i + 1], lut)) < 0.5 {
+                    flat += 1;
+                }
+                p
             })
             .collect();
-        // Only bias training on exceptionally smooth material.  Quantization,
-        // motion tests and diffusion still use the original Oklab scale.
-        let flat = data
-            .as_chunks::<3>()
-            .0
-            .windows(2)
-            .step_by(stride)
-            .filter(|pair| distance(lab(&pair[0], lut), lab(&pair[1], lut)) < 0.5)
-            .count();
         let boost = if flat * 5 > 4 * points.len() { 1.5 } else { 1. };
         for p in &mut points {
             p[0] *= boost;
@@ -260,4 +264,16 @@ impl Palette {
             noise,
         }
     }
+}
+
+#[test]
+fn samples_cover_columns_and_tail() {
+    let idx: Vec<_> = samples(1024 * 512, 512).collect();
+    assert_eq!(idx.len(), 1024);
+    let cols: std::collections::HashSet<_> = idx.iter().map(|i| i % 1024).collect();
+    assert!(cols.len() > 500);
+    assert_eq!(samples(513, 256).last(), Some(512));
+    assert!(samples(1024, 256)
+        .zip(samples(1024, 256))
+        .all(|(x, y)| x == y));
 }

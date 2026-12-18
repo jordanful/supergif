@@ -20,10 +20,10 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     for (t, frame) in src.chunks_exact(stride).enumerate() {
         let mut hist = [0usize; 1024];
         let sample = (w * h / 1024).max(1);
-        for rgb in frame.as_chunks::<3>().0.iter().step_by(sample) {
-            let [l, a, b] = lab(rgb, &lut);
+        for i in color::samples(w * h, sample) {
+            let [l, a, b] = lab(&frame[3 * i..], &lut);
             let bin = |x: f32| ((x / 6. + 4.) as usize).min(7);
-            hist[((l * 0.15) as usize).min(15) * 64 + bin(a) * 8 + bin(b)] += 1;
+            hist[((l * 0.16) as usize).min(15) * 64 + bin(a) * 8 + bin(b)] += 1;
         }
         let variation = |ref_hist: &[usize]| {
             hist.iter()

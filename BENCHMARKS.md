@@ -5511,3 +5511,83 @@ Price refined bounds before emitting descriptors and encode unchanged local fram
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i47 | 43.45 | -36.11% | 0.03298 | -0.02447 | 0.04531 | 0.1127 | 0.223 |
+
+### quick · edit.mkv (39f4159b8f9a) · 320×180, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 1012.40 | -0.40% | 0.31673 | -0.35275 | 0.49445 | 1.0073 | 1.121 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 962.92 | -38.28% | 0.70051 | -0.01687 | 0.75991 | 0.7942 | 0.861 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 1629.49 | -16.66% | 0.94943 | -0.06021 | 1.00680 | 1.1698 | 0.914 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 73.49 | -60.21% | 0.60604 | -0.29601 | 0.62597 | 0.0416 | 0.181 |
+
+### quick · sunset.mkv (8f4270b88bc6) · 320×180, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 675.26 | -32.00% | 0.42652 | +0.04596 | 0.50813 | 0.8700 | 0.914 |
+
+### quick · surf.mkv (33913319eb0e) · 320×180, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 920.87 | -25.21% | 0.42420 | +0.09677 | 0.57188 | 1.2967 | 0.952 |
+
+### quick · train.mkv (b84df1fc4045) · 270×480, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 3583.60 | -13.75% | 1.11412 | -0.70068 | 1.43505 | 1.4952 | 1.701 |
+
+### quick · wiki.mkv (48934b47eba0) · 320×152, 40 frames · 0efb653
+
+Concurrent run, up to 4 clips at once.
+
+Favor transparent continuations on ties and bypass lossy parsing at zero rate
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i48 | 40.36 | -40.65% | 0.03306 | -0.02439 | 0.04600 | 0.1127 | 0.183 |
