@@ -4,6 +4,8 @@
 
 Across 11 benchmark clips, Supergif used **26–32% fewer bytes** than gifski, FFmpeg and gifsicle at comparable measured image quality.
 
+[Explore the interactive benchmark report](https://jordanful.github.io/supergif/)
+
 ## Supergif vs. gifski
 
 Both GIFs show the same five-second sunset at 512 × 288 and 20 fps. **Supergif’s file is 24.5% smaller.**
@@ -45,7 +47,5 @@ We estimated total file size savings at matched image quality using five-second 
 | gifski | 25.8% |
 | FFmpeg | 30.7% |
 | FFmpeg + gifsicle `--lossy=80` | 32.2% |
-
-[Explore the interactive benchmark report](https://jordanful.github.io/supergif/) to compare more GIFs side by side.
 
 [Technical guide](GUIDE.md) · [Reproduce the benchmarks](GUIDE.md#reproduce-the-benchmarks) · [Raw measurements](RESULTS.csv) · [Footage and credits](CORPUS.md)
