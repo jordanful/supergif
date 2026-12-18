@@ -202,11 +202,26 @@ impl Palette {
             bins.push((stats(&c), c));
         }
         let mut cols: Vec<_> = bins.iter().map(|(b, _)| b.mean()).collect();
+        // Group only exact duplicates. Replay assignments in sample order
+        // so the floating-point reductions stay identical to a full search.
+        let mut unique = Vec::new();
+        let mut seen = std::collections::HashMap::new();
+        let ids: Vec<_> = bins
+            .iter()
+            .flat_map(|(_, points)| points)
+            .map(|&p| {
+                *seen.entry(p.map(f32::to_bits)).or_insert_with(|| {
+                    unique.push(p);
+                    unique.len() - 1
+                })
+            })
+            .collect();
         for _ in 0..6 {
             let tree = Tree::new(&cols);
             let mut sums = vec![Bucket::default(); cols.len()];
-            for &p in bins.iter().flat_map(|(_, points)| points) {
-                sums[tree.nearest(p).0 as usize].add(p);
+            let nearest: Vec<_> = unique.iter().map(|&p| tree.nearest(p).0).collect();
+            for &i in &ids {
+                sums[nearest[i] as usize].add(unique[i]);
             }
             for (c, b) in cols.iter_mut().zip(sums) {
                 if b.n > 0 {
