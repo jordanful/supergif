@@ -154,6 +154,7 @@ fn adaptive(pixels: &[u8], best: &mut Vec<u8>) {
 pub struct Gif {
     pub bytes: Vec<u8>,
     width: usize,
+    local: Vec<u8>,
 }
 impl Gif {
     fn word(&mut self, n: usize) {
@@ -163,6 +164,7 @@ impl Gif {
         let mut gif = Self {
             bytes: b"GIF89a".to_vec(),
             width: w,
+            local: Vec::new(),
         };
         gif.word(w);
         gif.word(h);
@@ -174,6 +176,13 @@ impl Gif {
         gif.bytes
             .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
         gif
+    }
+    pub fn set_local(&mut self, pal: &[[u8; 3]]) {
+        self.local.clear();
+        for &rgb in pal {
+            self.local.extend(rgb);
+        }
+        self.local.resize(768, 0);
     }
     pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
         let w = self.width;
@@ -195,7 +204,10 @@ impl Gif {
         for v in [l, t, r - l, b - t] {
             self.word(v);
         }
-        self.bytes.extend([0, 8]);
+        self.bytes
+            .push(if self.local.is_empty() { 0 } else { 0x87 });
+        self.bytes.extend_from_slice(&self.local);
+        self.bytes.push(8);
         let mut rect = Vec::with_capacity((r - l) * (b - t));
         for y in t..b {
             rect.extend_from_slice(&data[y * w + l..y * w + r]);

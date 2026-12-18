@@ -7,8 +7,69 @@ use std::{env, fs};
 
 fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
     let lut = linear_table();
-    let pal = Palette::train(src, &lut);
-    let mut out = Gif::new(w, h, &pal.rgb);
+    let stride = 3 * w * h;
+    let mut cuts = vec![0];
+    let mut last = [0usize; 1024];
+    for (t, frame) in src.chunks_exact(stride).enumerate() {
+        let mut hist = [0usize; 1024];
+        let sample = (w * h / 1024).max(1);
+        for rgb in frame.chunks_exact(3).step_by(sample) {
+            let [l, a, b] = lab(rgb, &lut);
+            let bin = |x: f32| ((x / 6. + 4.) as usize).min(7);
+            hist[((l * 0.15) as usize).min(15) * 64 + bin(a) * 8 + bin(b)] += 1;
+        }
+        let tv = hist
+            .iter()
+            .zip(last)
+            .map(|(a, b)| a.abs_diff(b))
+            .sum::<usize>();
+        if t >= cuts.last().unwrap() / stride + 4 && tv > (w * h).div_ceil(sample) {
+            cuts.push(t * stride);
+        }
+        last = hist;
+    }
+    cuts.push(src.len());
+    let try_partition = |bounds: &[usize]| {
+        let first = Palette::train(&src[..bounds[1]], &lut);
+        let mut gif = Gif::new(w, h, &first.rgb);
+        let mut error = 0.;
+        for pair in bounds.windows(2) {
+            let slice = &src[pair[0]..pair[1]];
+            let local;
+            let pal = if pair[0] == 0 {
+                &first
+            } else {
+                local = Palette::train(slice, &lut);
+                gif.set_local(&local.rgb);
+                &local
+            };
+            error += encode_shot(&mut gif, w, h, fps, slice, rate, pal);
+        }
+        let bytes = gif.finish();
+        let cost = error + bytes.len() as f64 * 8. * (0.02 + 0.11 * rate as f64);
+        (bytes, cost)
+    };
+    let global = try_partition(&[0, src.len()]);
+    if cuts.len() > 2 {
+        let local = try_partition(&cuts);
+        if local.1 < global.1 {
+            return local.0;
+        }
+    }
+    global.0
+}
+
+fn encode_shot(
+    out: &mut Gif,
+    w: usize,
+    h: usize,
+    fps: usize,
+    src: &[u8],
+    rate: f32,
+    pal: &Palette,
+) -> f64 {
+    let lut = linear_table();
+    let mut error = 0.;
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
     let mut indices = vec![0; w * h];
@@ -67,8 +128,11 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             },
             100 / fps,
         );
+        for (&idx, &p) in canvas.iter().zip(&prev) {
+            error += color::distance(pal.cols[idx as usize], p) as f64;
+        }
     }
-    out.finish()
+    error
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let argv: Vec<_> = env::args().collect();
