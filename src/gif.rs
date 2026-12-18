@@ -37,6 +37,7 @@ impl Bits {
 
 struct Dictionary {
     table: [u32; 8192],
+    transparent: [u16; 4096],
     pairs: Vec<u32>,
     epoch: u32,
     next: u16,
@@ -46,6 +47,7 @@ impl Dictionary {
     fn new(x: u8) -> Self {
         Self {
             table: [0; 8192],
+            transparent: [0; 4096],
             pairs: vec![0; 65536],
             epoch: 4096,
             next: 258,
@@ -59,6 +61,7 @@ impl Dictionary {
             self.epoch = 4096;
         }
         self.table.fill(0);
+        self.transparent.fill(0);
 
         self.next = 258;
         self.prefix = x as u16;
@@ -93,6 +96,15 @@ impl Dictionary {
             }
             if self.next < limit {
                 self.pairs[key as usize] = self.epoch | self.next as u32;
+            }
+        } else if x == 255 {
+            let link = &mut self.transparent[self.prefix as usize];
+            if *link != 0 {
+                self.prefix = *link;
+                return true;
+            }
+            if self.next < limit {
+                *link = self.next;
             }
         } else {
             let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
