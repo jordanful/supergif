@@ -17,7 +17,7 @@ impl Bits {
     }
 }
 
-fn lzw(pixels: &[u8]) -> Vec<u8> {
+fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
     let mut bits = Bits {
         data: Vec::new(),
         pending: 0,
@@ -43,7 +43,7 @@ fn lzw(pixels: &[u8]) -> Vec<u8> {
         if next == 1 << width && width < 12 {
             width += 1;
         }
-        if next < 4096 {
+        if next < limit {
             table[i] = (key << 12) | next as u32;
             next += 1;
         } else {
@@ -114,7 +114,12 @@ impl Gif {
         for y in t..b {
             rect.extend_from_slice(&data[y * w + l..y * w + r]);
         }
-        for block in lzw(&rect).chunks(255) {
+        let encoded = [4096, 2047, 1023, 511]
+            .into_iter()
+            .map(|limit| lzw(&rect, limit))
+            .min_by_key(Vec::len)
+            .unwrap();
+        for block in encoded.chunks(255) {
             self.bytes.push(block.len() as u8);
             self.bytes.extend_from_slice(block);
         }

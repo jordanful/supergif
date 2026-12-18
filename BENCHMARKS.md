@@ -108,3 +108,27 @@ Bound temporal reuse by excess Oklab squared error
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i02 | 57.19 | -69.04% | 2.41624 | +1.51418 | 2.44697 | 0.0404 | 0.240 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · 9ff34c3
+
+Diffuse Oklab errors in locally smooth regions with locked static pixels 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i03 | 1081.43 | -30.68% | 0.62346 | -0.09392 | 0.64766 | 0.9507 | 0.448 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · 9ff34c3
+
+Diffuse Oklab errors in locally smooth regions with locked static pixels 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i03 | 1814.53 | -7.20% | 0.86179 | -0.14785 | 0.89431 | 1.8039 | 0.384 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · 9ff34c3
+
+Diffuse Oklab errors in locally smooth regions with locked static pixels 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i03 | 78.48 | -57.51% | 0.63923 | -0.26282 | 0.65259 | 0.1013 | 0.315 |
