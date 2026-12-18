@@ -616,3 +616,31 @@ Compare a 256-entry palette at a similar total size --rate 2.4
 | Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | i14b | 71.33 | -61.38% | 0.66458 | -0.23747 | 0.69920 | 0.0294 | 0.314 |
+
+### quick · egret.mkv (528cde313cbb) · 320×184, 40 frames · f372959
+
+Repaint isolated transparent gaps only when the final LZW stream shrinks 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i15 | 970.37 | -37.80% | 0.74449 | +0.02711 | 0.81505 | 0.8022 | 0.685 |
+
+### quick · elephant.mkv (d474844ef844) · 320×180, 40 frames · f372959
+
+Repaint isolated transparent gaps only when the final LZW stream shrinks 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i15 | 1733.67 | -11.33% | 0.94405 | -0.06559 | 1.00947 | 1.3102 | 0.643 |
+
+### quick · orbit.mkv (888c4362a17f) · 320×180, 40 frames · f372959
+
+Repaint isolated transparent gaps only when the final LZW stream shrinks 
+
+| Method | KB | Δ size | DSSIM ×1000 | Δ DSSIM ×1000 | p95 | Flicker | s |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| i15 | 72.85 | -60.56% | 0.64591 | -0.25614 | 0.67216 | 0.0326 | 0.308 |
+
+### Decision after iteration 15
+
+i11 trades a little DSSIM for lower static-region flicker and rate. i12 saves bytes at identical decoded quality. i13 makes no change to single shots. On the separate hard-cut sample, the new local-palette path trades 17.5% more bytes for 45.2% less DSSIM and less flicker. Rejected i14 since i14b improved all three aggregate measurements. i15 saves another 1.83 KB without a quality change. On the three quick clips it totals 2,776.89 KB with mean DSSIM ×1000 of 0.77815 and flicker 0.71502. FFmpeg default, its lossy80 derivative and gifski Q100 respectively measured 3,700.09 / 0.87636, 3,587.15 / 0.93026 and 3,510.87 / 1.26232.
