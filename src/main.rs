@@ -259,6 +259,10 @@ fn encode_shot(
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let argv: Vec<_> = env::args().collect();
+    if argv.len() == 2 && argv[1] == "--version" {
+        println!("supergif {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if argv.len() != 6 && (argv.len() != 8 || argv[5] != "--rate") {
         return Err("Usage: supergif WIDTH HEIGHT FPS input.rgb [--rate 0..12] output.gif".into());
     }

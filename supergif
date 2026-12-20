@@ -3,6 +3,8 @@
 import argparse
 from fractions import Fraction
 import json
+import sys
+import shutil
 from pathlib import Path
 import subprocess as sp
 import tempfile
@@ -17,6 +19,14 @@ def rate(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    root = Path(__file__).resolve().parent
+    exe = root / "supergif-encoder"
+    if not exe.is_file():
+        exe = root / "target/release/supergif"
+    if sys.argv[1:] == ["--version"]:
+        if not exe.is_file():
+            parser.error("missing encoder, build from source or unpack the full release archive")
+        sys.exit(sp.call([exe, "--version"]))
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     allowed = [1, 2, 4, 5, 10, 20, 25, 50]
@@ -28,9 +38,11 @@ def main():
         parser.error("input and output must be different files")
     if not 0 <= a.rate <= 12 or (a.width is not None and not 1 <= a.width <= 65535):
         parser.error("rate must be 0..12 and width must be 1..65535")
-    exe = Path(__file__).resolve().parent / "target/release/supergif"
     if not exe.is_file():
-        parser.error("build the encoder first with cargo build --release")
+        parser.error("missing encoder, build with cargo build --release or unpack the full archive")
+    for tool in ("ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            parser.error(f"{tool} is required, install FFmpeg and add it to PATH")
     try:
         streams = json.loads(sp.check_output([
             "ffprobe", "-v", "error", "-show_streams", "-select_streams", "v:0",
