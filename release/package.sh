@@ -2,7 +2,7 @@
 set -euo pipefail
 
 target=$1
-cargo test --locked
+cargo test --locked --target "$target"
 cargo build --release --locked --target "$target"
 binary="target/$target/release/supergif"
 version=$("$binary" --version)

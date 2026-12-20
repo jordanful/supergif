@@ -33,7 +33,7 @@ jobs:
           rustup toolchain install stable --profile minimal --target "$TARGET"
           export RUSTUP_TOOLCHAIN=stable
           if [[ "$TARGET" == *-musl ]]; then
-            export RUSTFLAGS="-C linker=rust-lld"
+            export RUSTFLAGS="-C linker=rust-lld -C target-feature=+crt-static"
           fi
           bash release/package.sh "$TARGET"
       - uses: actions/upload-artifact@v7
