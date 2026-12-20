@@ -1,5 +1,14 @@
 Prebuilt Supergif binaries for macOS and Linux. Each archive includes the Rust GIF89a encoder and the video CLI.
 
+### Homebrew
+
+```sh
+brew install jordanful/tap/supergif
+supergif --fps 20 --width 640 input.mp4 output.gif
+```
+
+### Manual installation
+
 | Machine | Archive suffix |
 | --- | --- |
 | Mac with Apple silicon | `aarch64-apple-darwin.tar.gz` |

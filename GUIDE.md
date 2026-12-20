@@ -161,3 +161,10 @@ NODE_PATH="$PWD/work/browser/node_modules" node tests/report.cjs --full
 The release sweep passed GIF structure, bounds and timing checks for 110 GIFs containing 11,000 images. FFmpeg and Pillow agreed on every displayed RGB pixel. All canvases were opaque and all frame delays were 50 ms. The optional `--rescore` flag recomputes DSSIM and flicker.
 
 The browser test uses installed Chrome plus Playwright Firefox and WebKit. It samples a moving marker and a static color bar. Screenshot timing is approximate. The compositor test sampled 20.20, 20.07 and 20.49 fps in Chrome, Firefox and WebKit respectively. Safari cadence remains unmeasured. Safari 27.2 visibly animated the marker in an earlier manual check. Browser tests cover selected files and builds.
+
+## Publishing a release
+
+1. Update the package version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and review `release/NOTES.md`. Commit the changes and push to `master`.
+2. Run the [Release workflow](https://github.com/jordanful/supergif/actions/workflows/release.yml) manually to test the four native builds without publishing. Each job runs the Rust tests, unpacks its archive, checks the CLI and encodes a small RGB fixture.
+3. After all jobs pass, tag that commit with the matching stable version (for example, `git tag -a v0.1.1 -m "Supergif 0.1.1"`) and push the tag with `git push origin v0.1.1`. Pushing the tag rebuilds and publishes the four archives and `SHA256SUMS` on GitHub. The tag must match the version reported by the compiled encoder.
+4. In a checkout of the [Homebrew tap](https://github.com/jordanful/homebrew-tap), run `python3 update.py v0.1.1` with the published tag. The script verifies all four downloads and regenerates the formula. Review and push the formula change, then run `brew update`, install or upgrade `jordanful/tap/supergif`, and run `brew test jordanful/tap/supergif`.
