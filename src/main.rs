@@ -78,7 +78,7 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
                 gif.set_local(&local.rgb);
                 &local
             };
-            error += encode_shot(&mut gif, w, h, fps, slice, rate, pal);
+            error += encode_shot(&mut gif, (w, h), fps, slice, rate, pal, competing);
         }
         let bytes = gif.finish();
         let cost = error + bytes.len() as f64 * 8. * (0.11 * rate) as f64;
@@ -103,42 +103,55 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
 
 fn encode_shot(
     out: &mut Gif,
-    w: usize,
-    h: usize,
+    (w, h): (usize, usize),
     fps: usize,
     src: &[u8],
     rate: f32,
     pal: &Palette,
+    score: bool,
 ) -> f64 {
     let lut = linear_table();
     let mut error = 0.;
     // On an exact palette no distortion budget is necessary.
     let rate = if pal.exact { 0. } else { rate };
+    let textured = cfg!(feature = "experimental-texture") && pal.textured;
+    let mut lookup = color::Lookup::new(pal, src.len() / 3);
     let mut nearest = vec![u32::MAX; 65536];
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
     let mut indices = vec![0; w * h];
     let mut prev = vec![[0.; 3]; w * h];
-    let mut err = vec![[0.; 3]; w * h + w + 2];
+    // Diffusion never reaches beyond the following scanline.
+    let mut err = vec![[0.; 3]; w];
+    let mut below = vec![[0.; 3]; w];
+    let mut last = &[][..];
     let mut frames = src
         .chunks_exact(3 * w * h)
         .map(|frame| {
+            if frame == last {
+                return None;
+            }
+            last = frame;
             let pixels: Vec<_> = frame
                 .as_chunks::<3>()
                 .0
                 .iter()
                 .map(|rgb| lab(rgb, &lut))
                 .collect();
-            (frame, pixels)
+            Some((frame, pixels))
         })
         .peekable();
-    while let Some((frame, mut pixels)) = frames.next() {
-        let future = frames.peek().map(|(_, p)| p.as_slice());
-        err.fill([0.; 3]);
-        if canvas[0] != 255 && prev == pixels {
-            indices.fill(255);
-        } else {
+    while let Some(current) = frames.next() {
+        if let Some((frame, pixels)) = current {
+            // A duplicate still counts as the very next frame for temporal
+            // pricing. Reuse these pixels for lookahead before emitting a hold.
+            let future = frames.peek().map(|next| match next {
+                Some((_, p)) => p.as_slice(),
+                None => pixels.as_slice(),
+            });
+            err.fill([0.; 3]);
             for y in 0..h {
+                below.fill([0.; 3]);
                 let reverse = y % 2 == 1;
                 for k in 0..w {
                     let col = if reverse { w - 1 - k } else { k };
@@ -150,11 +163,27 @@ fn encode_shot(
                             + color::distance(p, pixels[if y == 0 { i } else { i - w }])
                             + color::distance(p, pixels[if y + 1 == h { i } else { i + w }]));
                     let strength = 0.98 * (1. - activity / 3.).max(0.);
-                    let x = std::array::from_fn(|j| p[j] + strength * err[i][j]);
+                    // Keep the original diffusion on smooth patches. In the
+                    // experiment, resume it above the undithered transition
+                    // band and raise the bit price as detail increases.
+                    let (diffuse, mask) = if textured {
+                        let texture = (activity - 4.).max(0.) / (activity + 12.);
+                        (strength + 0.78 * texture, 0.53 + 1.52 * texture)
+                    } else {
+                        (strength, 1.)
+                    };
+                    let x = std::array::from_fn(|j| p[j] + diffuse * err[col][j]);
 
                     let old = canvas[i];
                     let change = color::distance(p, prev[i]);
-                    let mut penalty = rate * (0.75 + 2.0 / (1. + change * 4.));
+                    // The steeper temporal penalty limits flicker when the
+                    // source barely moves but the diffused error changes.
+                    let mut penalty = rate
+                        * if textured {
+                            0.75 * mask + 5. / (1. + change * 10.)
+                        } else {
+                            0.75 + 2. / (1. + change * 4.)
+                        };
                     if let Some(next) = future {
                         if old != 255 {
                             // A return to the displayed color would require paying
@@ -189,12 +218,12 @@ fn encode_shot(
                                 let idx = *cell as u8;
                                 (idx, color::distance(p, pal.cols[idx as usize]))
                             } else {
-                                let pair = pal.tree.nearest_bounded(x, old_err);
+                                let pair = lookup.nearest_bounded(x, old_err);
                                 *cell = (key << 8) | pair.0 as u32;
                                 pair
                             }
                         } else {
-                            pal.tree.nearest_bounded(x, old_err)
+                            lookup.nearest_bounded(x, old_err)
                         };
                         if old != 255 {
                             // Holding has zero displayed motion. Repainting changes it
@@ -220,39 +249,45 @@ fn encode_shot(
                     targets[i] = rdo::Target {
                         x,
                         penalty,
-                        smooth: strength,
+                        bit_weight: mask * (1. - 0.90 * strength),
                     };
-                    if strength > 0. {
+                    if diffuse > 0. {
                         for j in 0..3 {
                             let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
                             if k + 1 < w {
-                                let forward = if reverse { i - 1 } else { i + 1 };
+                                let forward = if reverse { col - 1 } else { col + 1 };
                                 err[forward][j] += 7. * e;
-                                err[forward + w][j] += e;
+                                below[forward][j] += e;
                             }
                             if k > 0 {
-                                let back = if reverse { i + 1 } else { i - 1 };
-                                err[back + w][j] += 3. * e;
+                                let back = if reverse { col + 1 } else { col - 1 };
+                                below[back][j] += 3. * e;
                             }
-                            err[i + w][j] += 5. * e;
+                            below[col][j] += 5. * e;
                         }
                     }
                 }
+                std::mem::swap(&mut err, &mut below);
             }
+            prev = pixels;
+            out.frame(
+                &indices,
+                rdo::Model {
+                    colors: &pal.cols,
+                    targets: &targets,
+                    canvas: &mut canvas,
+                    lambda: 0.11 * rate,
+                },
+                100 / fps,
+            );
+        } else {
+            out.hold(100 / fps);
         }
-        std::mem::swap(&mut pixels, &mut prev);
-        out.frame(
-            &indices,
-            rdo::Model {
-                colors: &pal.cols,
-                targets: &targets,
-                canvas: &mut canvas,
-                lambda: 0.11 * rate,
-            },
-            100 / fps,
-        );
-        for (&idx, &p) in canvas.iter().zip(&prev) {
-            error += color::distance(pal.cols[idx as usize], p) as f64;
+        // Only competing partitions use this sum, including repeated frames.
+        if score {
+            for (&idx, &p) in canvas.iter().zip(&prev) {
+                error += color::distance(pal.cols[idx as usize], p) as f64;
+            }
         }
     }
     error
@@ -290,6 +325,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gif = encode(w, h, fps, &src, rate);
     fs::write(argv.last().unwrap(), gif)?;
     Ok(())
+}
+
+#[test]
+fn duplicate_is_lookahead_and_still_gets_a_timed_image() {
+    let a = [90; 3];
+    let b = [94; 3];
+    let mut pal = Palette::train(&[a, b].concat(), &linear_table());
+    // Exercise temporal pricing with a controlled two-color palette.
+    pal.exact = false;
+    let change = color::distance(pal.cols[0], pal.cols[1]);
+    let rate = 1.2 * change / (0.75 + 2. / (1. + change * 4.));
+    let run = |frames: &[[u8; 3]]| {
+        let mut gif = Gif::new(1, 1, &pal.rgb, 1);
+        let error = encode_shot(&mut gif, (1, 1), 20, &frames.concat(), rate, &pal, true);
+        let data = gif.finish();
+        let images = data
+            .windows(6)
+            .filter(|w| *w == [0x21, 0xf9, 4, 5, 5, 0])
+            .count();
+        assert_eq!(images, frames.len());
+        error
+    };
+    // A single change is too expensive. When B repeats, repaint it on
+    // its first occurrence, even if the next distinct frame returns to A.
+    assert_eq!(run(&[a, b]), change as f64);
+    assert_eq!(run(&[a, b, b, b]), 0.);
+    assert_eq!(run(&[a, b, b, a, a]), 0.);
 }
 
 #[test]

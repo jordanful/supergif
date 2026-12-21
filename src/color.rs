@@ -163,6 +163,8 @@ pub struct Palette {
     pub cols: Vec<Lab>,
     pub noise: f32,
     pub exact: bool,
+    // The same flatness test controls lightness resolution and dithering.
+    pub textured: bool,
 }
 impl Palette {
     pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
@@ -186,6 +188,7 @@ impl Palette {
                 cols,
                 noise: 0.,
                 exact: true,
+                textured: false,
             };
         }
         let pixels = data.len() / 3;
@@ -201,7 +204,8 @@ impl Palette {
                 p
             })
             .collect();
-        let boost = if flat * 5 > 4 * points.len() { 1.5 } else { 1. };
+        let textured = flat * 5 <= 4 * points.len();
+        let boost = if textured { 1. } else { 1.5 };
         for p in &mut points {
             p[0] *= boost;
         }
@@ -337,7 +341,118 @@ impl Palette {
             cols,
             noise,
             exact: false,
+            textured,
         }
+    }
+}
+
+// Cache a short, complete candidate list per occupied Oklab cube.
+// A tag of zero means empty. An occupied cell with count zero overflowed.
+#[derive(Clone, Copy, Default)]
+struct Cell {
+    tag: u32,
+    count: u8,
+    choices: [u8; 11],
+}
+
+pub struct Lookup<'a> {
+    pal: &'a Palette,
+    scale: f32,
+    cells: Vec<Cell>,
+}
+
+impl<'a> Lookup<'a> {
+    pub fn new(pal: &'a Palette, pixels: usize) -> Self {
+        // Denser palettes benefit from smaller cubes. Power-of-two scaling
+        // makes both boundaries exact and affects only cache efficiency.
+        let scale = if pal.noise < 0.25 {
+            4.
+        } else if pal.noise < 1. {
+            2.
+        } else {
+            1.
+        };
+        // Populating a cell scans the palette. Short inputs and exact
+        // palettes can use the tree and the existing RGB cache alone.
+        let size = if pal.exact || pixels < 65536 {
+            0
+        } else {
+            65536
+        };
+        Self {
+            pal,
+            scale,
+            cells: vec![Cell::default(); size],
+        }
+    }
+
+    #[inline(never)]
+    fn populate(&self, key: [i32; 3], tag: u32) -> Cell {
+        let lo = key.map(|v| v as f32 / self.scale);
+        let hi = lo.map(|v| v + 1. / self.scale);
+        let center = lo.map(|v| v + 0.5 / self.scale);
+        // The distance to the farthest corner from a single anchor color
+        // bounds the nearest distance everywhere inside this cube.
+        let anchor = self.pal.cols[self.pal.tree.nearest(center).0 as usize];
+        let far = std::array::from_fn(|i| if anchor[i] > center[i] { lo[i] } else { hi[i] });
+        let bound = distance(far, anchor);
+        let mut cell = Cell {
+            tag,
+            ..Cell::default()
+        };
+        for (idx, &color) in self.pal.cols.iter().enumerate() {
+            let closest = std::array::from_fn(|i| color[i].clamp(lo[i], hi[i]));
+            if distance(closest, color) <= bound {
+                if cell.count as usize == cell.choices.len() {
+                    cell.count = 0;
+                    break;
+                }
+                cell.choices[cell.count as usize] = idx as u8;
+                cell.count += 1;
+            }
+        }
+        cell
+    }
+
+    pub fn nearest_bounded(&mut self, x: Lab, bound: f32) -> (u8, f32) {
+        if self.cells.is_empty() {
+            return self.pal.tree.nearest_bounded(x, bound);
+        }
+        let key = x.map(|v| (v * self.scale).floor() as i32);
+        if key.iter().any(|&i| !(-512..512).contains(&i)) {
+            return self.pal.tree.nearest_bounded(x, bound);
+        }
+        let [l, a, b] = key.map(|i| (i + 512) as u32);
+        let tag = 1 + (l | (a << 10) | (b << 20));
+        let start = (tag.wrapping_mul(2654435761) >> 16) as usize;
+        // Bound the work per miss, including when the table fills up.
+        for slot in start..start + 8 {
+            let slot = slot & 65535;
+            if self.cells[slot].tag == 0 {
+                self.cells[slot] = self.populate(key, tag);
+            }
+            let cell = &self.cells[slot];
+            if cell.tag != tag {
+                continue;
+            }
+            let mut best = (0, f32::INFINITY);
+            let mut tied = true;
+            for &index in &cell.choices[..cell.count as usize] {
+                let d = distance(x, self.pal.cols[index as usize]);
+                if d < best.1 {
+                    best = (index, d);
+                    tied = false;
+                } else if d == best.1 {
+                    tied = true;
+                }
+            }
+            if !tied {
+                return best;
+            }
+            break;
+        }
+        // Resolve exact ties in the original tree traversal order.
+        self.pal.tree.nearest_bounded(x, bound)
     }
 }
 
@@ -366,5 +481,41 @@ fn bounded_nearest_preserves_ties() {
             assert_eq!(best, tree.nearest_bounded(p, best.1));
             assert_eq!(best, tree.nearest_bounded(p, distance(p, c)));
         }
+    }
+}
+
+#[test]
+fn grid_preserves_nearest_indices_and_distances() {
+    let mut cols: Vec<_> = (0..192)
+        .map(|i| {
+            [
+                (i % 8) as f32 - 4.,
+                ((i / 8) % 6) as f32 - 3.,
+                (i / 48) as f32,
+            ]
+        })
+        .collect();
+    // Include a dense cluster large enough to overflow the shortlist.
+    cols.extend((0..32).map(|i| [5., 5., i as f32 / 256.]));
+    for noise in [0.1, 0.5, 2.] {
+        let pal = Palette {
+            tree: Tree::new(&cols),
+            cols: cols.clone(),
+            rgb: vec![],
+            noise,
+            exact: false,
+            textured: true,
+        };
+        let mut lookup = Lookup::new(&pal, 65536);
+        for &p in &cols {
+            for delta in [-0.5, -0.125, 0., 0.125, 0.5, 0.999, 512.] {
+                let x = [p[0] + delta, p[1] - delta, p[2] + delta];
+                let best = pal.tree.nearest(x);
+                assert_eq!(lookup.nearest_bounded(x, distance(p, x)), best);
+                assert_eq!(lookup.nearest_bounded(x, best.1), best);
+            }
+        }
+        assert!(lookup.cells.iter().any(|c| c.tag > 0 && c.count == 0));
+        assert!(lookup.cells.iter().any(|c| c.count > 0));
     }
 }

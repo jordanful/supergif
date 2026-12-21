@@ -1,10 +1,20 @@
 use crate::color::{distance, Lab};
 
-#[derive(Default, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Target {
     pub x: Lab,
     pub penalty: f32,
-    pub smooth: f32,
+    pub bit_weight: f32,
+}
+
+impl Default for Target {
+    fn default() -> Self {
+        Self {
+            x: [0.; 3],
+            penalty: 0.,
+            bit_weight: 1.,
+        }
+    }
 }
 
 pub struct Model<'a> {
@@ -25,12 +35,20 @@ struct Link {
 impl Model<'_> {
     pub fn refine(&self, rect: &mut [u8], positions: impl Iterator<Item = usize>) -> f32 {
         let mut children = [0u16; 4096];
+        let mut transparent = [0u16; 4096];
         let mut links = [Link::default(); 4096];
         let mut next = 258u16;
         let mut width = 9;
         let mut prefix = rect[0] as usize;
         let mut distortion = 0.;
         for (v, i) in rect.iter_mut().zip(positions).skip(1) {
+            // A hold can only extend with transparency or the canvas
+            // color. Both have zero extra distortion and transparency
+            // wins ties, so a direct hit needs no target or sibling scan.
+            if *v == 255 && transparent[prefix] != 0 {
+                prefix = transparent[prefix] as usize;
+                continue;
+            }
             let old = self.canvas[i];
             let target = self.targets[i];
             let cost = |code: u8| {
@@ -42,7 +60,7 @@ impl Model<'_> {
                     + if color == old { 0. } else { target.penalty }
             };
             let d0 = cost(*v);
-            let weight = 1. - 0.90 * target.smooth;
+            let weight = target.bit_weight;
             let bits = if next == 4096 { 24 } else { width };
             let mut best = d0 + weight * self.lambda * bits as f32;
             let mut child = children[prefix];
@@ -50,13 +68,10 @@ impl Model<'_> {
             while child != 0 {
                 let link = links[child as usize];
                 let d = cost(link.symbol);
-                // Among equivalent held symbols, keep a transparent run
-                // intact even when the opaque extension was inserted later.
-                let transparent = *v == 255 && link.symbol == 255;
-                if d < best || (transparent && d == best) {
+                if d < best {
                     best = d;
                     winner = child;
-                    if d <= d0 && (*v != 255 || transparent) {
+                    if d <= d0 {
                         break;
                     }
                 }
@@ -70,6 +85,7 @@ impl Model<'_> {
             }
             if next == 4096 {
                 children.fill(0);
+                transparent.fill(0);
                 next = 258;
                 width = 9;
             } else {
@@ -81,6 +97,9 @@ impl Model<'_> {
                     sibling: children[prefix],
                 };
                 children[prefix] = next;
+                if *v == 255 {
+                    transparent[prefix] = next;
+                }
                 next += 1;
             }
             prefix = *v as usize;
@@ -107,4 +126,35 @@ fn held_tie_prefers_transparency_over_the_newest_child() {
     };
     m.refine(&mut rect, 0..6);
     assert_eq!(rect[5], 255);
+}
+
+#[test]
+fn clear_discards_a_cached_transparent_extension() {
+    // Insert (200, transparent), fill the dictionary with unique pairs,
+    // then force a CLEAR on the next 200. Only (200, 1) can extend the
+    // final hold in the new dictionary.
+    let mut rect = vec![200, 255];
+    rect.extend(
+        (0..64)
+            .flat_map(|a| (64..128).flat_map(move |b| [a, b]))
+            .take(3837),
+    );
+    rect.extend([200, 1, 200, 255]);
+    let colors: Vec<_> = (0..=200).map(|v| [v as f32; 3]).collect();
+    let targets: Vec<_> = rect
+        .iter()
+        .map(|&v| Target {
+            x: colors[if v == 255 { 1 } else { v as usize }],
+            ..Target::default()
+        })
+        .collect();
+    let mut canvas = vec![1; rect.len()];
+    let model = Model {
+        colors: &colors,
+        targets: &targets,
+        canvas: &mut canvas,
+        lambda: 0.01,
+    };
+    assert_eq!(model.refine(&mut rect, 0..targets.len()), 0.);
+    assert_eq!(rect.last(), Some(&1));
 }

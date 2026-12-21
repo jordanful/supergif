@@ -641,7 +641,7 @@ impl Gif {
         }
         self.bytes.push(0);
     }
-    fn hold(&mut self, delay: usize) {
+    pub fn hold(&mut self, delay: usize) {
         self.flush();
         // Leave the whole canvas alone. The transparent index uses the GCT
         // even when adjacent frames use a local palette.

@@ -4,6 +4,98 @@ All clips use an identical 20 fps RGB24 reference. Quick runs use up to 40 frame
 
 Apple Silicon, FFmpeg 9.1, gifsicle 1.99 (-O3 --lossy=80), gifski 1.34.0, dssim-core 3.5.1.
 
+## Iteration 66
+
+The new default encoded all eleven full-resolution clips in **41.16 s**, down from **52.00 s** for a fresh build of `a988dd3`. That is **20.9% less wall time** and 6.8% less CPU time. Each clip ran once per build at rate 1, alternating the order between clips. The new default finished sooner on every clip and produced byte-identical GIFs.
+
+The separate `experimental-texture` build saved an estimated **3.77% in pooled bytes at matched DSSIM** against the original encoder. Its gain on the three holdouts was **0.39%**, and some clips showed more flicker. It remains opt-in.
+
+### Two-pass prototype comparison
+
+[Individual runs](experiments/timing.csv) · [Four-rate measurements](experiments/texture.csv) · [Try the experiment](GUIDE.md#experimental-dithering-for-detailed-footage)
+
+The baseline was a fresh release build of `a988dd3`. The two candidates were measured as standalone builds before the policies were combined behind a Cargo feature. Optimized uses the new default policy. Texture also changes dithering and bit allocation. All builds used the same Rust 1.100.0 toolchain on this Apple silicon Mac. Each process read the same cached RGB and wrote a GIF. No other clips, video extraction or scoring ran alongside the timed encodes. Two passes per clip reversed the build order, alternating which order came first across clips. Seconds are the per-clip mean at rate 1. The last row sums these means. Compare within this run because machine load and temperature can shift absolute times between sessions.
+
+| Clip | Original s | Optimized s | Time change | Texture s | Texture BD-rate |
+|:--|--:|--:|--:|--:|--:|
+| aerial | 10.323 | 9.421 | −8.7% | 9.470 | −1.57% |
+| edit | 3.947 | 3.344 | −15.3% | 3.329 | 0.00% |
+| egret | 3.995 | 2.999 | −24.9% | 3.375 | −6.78% |
+| elephant | 8.318 | 6.257 | −24.8% | 7.388 | −6.15% |
+| flight | 2.901 | 2.153 | −25.8% | 2.266 | +1.39% |
+| orbit | 0.690 | 0.505 | −26.9% | 0.534 | 0.00% |
+| sunset | 3.821 | 3.393 | −11.2% | 3.420 | 0.00% |
+| surf | 8.714 | 6.420 | −26.3% | 6.328 | 0.00% |
+| terminal | 1.201 | 0.656 | −45.3% | 0.614 | — |
+| train | 4.038 | 3.576 | −11.4% | 3.669 | −4.23% |
+| wiki | 2.613 | 2.325 | −11.0% | 2.347 | 0.00% |
+| All clips | 50.560 | 41.049 | −18.8% | 42.740 | −3.77% |
+
+The optimized prototype took 18.8% less wall time with exactly the same 85,077,848 output bytes. This measures the combined effect of four changes.
+
+- Cache up to eleven possible winners for each visited Oklab cube. An anchor palette color bounds the error throughout the cube by its distance to the farthest corner. Discard a color only when even its nearest point in the cube exceeds that bound. Resolve ties, crowded cells and hash misses after eight probes with the original k-d tree. This costs at most 1 MiB per active shot. Exact palettes and shots below 65,536 pixels bypass the grid.
+- During lossy phrase refinement, jump straight to an available transparent extension on a held pixel. No legal sibling can improve its distortion, and transparency already wins ties. Reset these links with the dictionary.
+- Keep two rows of diffusion errors. At 854×480 that drops the error buffers from 4,929,312 to 20,496 bytes per active shot. Skip the final canvas error sum when there is only one partition.
+- Compare adjacent RGB frames before converting to Oklab. A duplicate remains the lookahead for its predecessor and gets its own timed transparent image. Competing partitions still score it.
+
+Summed process CPU time fell 7.0% with the optimized build. The two original terminal runs differed substantially (0.86 s and 1.54 s). Excluding terminal, the optimized build took 18.2% less wall time. A second run after integration slowed sharply mid-test, including a 14.28 s baseline sunset encode versus 3.82 s in the complete trial. A cooldown and retry still produced much slower baseline runs. The table uses only the first complete trial. Treat these as within-run measurements on one machine.
+
+The timing CSV identifies the original complete comparison as `prototypes`, the two incomplete attempts as `interrupted` and `retry`, and the subsequent full check as `integrated`.
+
+### Texture experiment
+
+The existing palette trainer counts neighboring samples with squared Oklab distance below 0.5. If at most 80% qualify and the palette is lossy, the experiment reintroduces diffusion above the undithered transition band, raises the bit penalty as texture increases, and penalizes repainting more strongly at very low motion. Smooth shots keep their original policy. Six clips matched the baseline byte for byte at all four rates.
+
+| Rate | Original MB | Texture MB | Size change | Original DSSIM ×1000 | Texture DSSIM ×1000 | DSSIM change | p95 change | Flicker change |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 0.5 | 88.637 | 89.547 | +1.03% | 0.55065 | 0.51004 | −7.38% | −6.45% | +0.34% |
+| 1 | 85.078 | 84.751 | −0.38% | 0.59978 | 0.56280 | −6.17% | −5.32% | +0.39% |
+| 2.5 | 76.076 | 74.596 | −1.95% | 0.76123 | 0.72971 | −4.14% | −3.86% | +0.32% |
+| 6 | 64.419 | 62.612 | −2.80% | 1.17379 | 1.14365 | −2.57% | −2.41% | −0.24% |
+
+The [BD-rate calculation](bdrate.py) uses just these four settings on each side, including the matching `review-r` rows from the original sweep. Pooled curves use total bytes and mean DSSIM over the common range 0.55065–1.14365. The eight development clips gave −4.78% and the three holdouts gave −0.39%. The arithmetic mean across ten eligible individual clips was −1.73%. Terminal had fewer than four distinct frontier points. Four points are the minimum for this calculation, so treat the interpolation as an estimate.
+
+The largest matched-quality savings were on egret (6.78%), elephant (6.15%) and train (4.23%). Aerial saved 1.57% and flight used 1.39% more. At the same numeric setting there are other tradeoffs. Egret flicker rose 3.76% at rate 1. Elephant at rate 6 saved 7.76% in size with a 9.46% increase in DSSIM. These tests measure spatial error and near-static flicker, leaving motion trails and subjective preference unassessed.
+
+### Other trials
+
+The quick screen used the first 40 frames of the eight development clips, up to 320 pixels wide, at rate 1. Deltas are against the same encoder as the full baseline. The two final rows below initially applied the new policy to all lossy shots.
+
+| Trial | Total bytes | Mean DSSIM | Mean flicker |
+|:--|--:|--:|--:|
+| Feed phrase residuals into the next horizontal target | −0.16% | +0.36% | +0.62% |
+| Favor a hold if nearby pixels held | −0.65% | +2.03% | −2.47% |
+| Keep chroma diffusion active at edges | +2.85% | −4.63% | +6.32% |
+| Apply a 60% diffusion floor | +2.86% | −5.55% | +9.26% |
+| Scale update and phrase costs by activity | −1.33% | −2.39% | +2.36% |
+| Resume diffusion in texture and vary bit price | −0.45% | −8.64% | +1.87% |
+| Also raise the low-motion penalty | −0.91% | −6.97% | +0.73% |
+
+Applying the new diffusion to every shot hurt matched-quality size on the quick wiki, edit, surf and sunset clips. The final trial restricts the change to detailed shots and uses a steeper low-motion penalty. A full-resolution check on wiki showed a 10.85% size increase with the ungated trial at rate 1.
+
+Keeping only the cheapest fixed mask in the adaptive LZW search added 9,669 bytes across eight quick clips. Searching all masks every eighth start added 2,512 bytes across a five-clip subset (train, elephant, sunset, wiki and orbit). Direct addressing, folded hash tables, extra conversion threads and concurrent fixed-plan pricing produced no consistent timing win in the shared-CPU trials. The default retains the full mask search.
+
+### Reproduction and checks
+
+Use the [local corpus and benchmark setup](GUIDE.md#reproduce-the-benchmarks). Build the three encoders separately so that changing features leaves each executable available.
+
+```sh
+mkdir -p work/original
+git archive a988dd3 Cargo.toml Cargo.lock src | tar -x -C work/original
+cargo build --release --locked --manifest-path work/original/Cargo.toml
+cargo build --release --locked
+cargo build --release --locked --features experimental-texture --target-dir work/texture
+for r in 0.5 1 2.5 6; do
+    python3 -c 'import bench; bench.ENC="work/texture/release/supergif"; bench.main()' \
+        --samples samples --name "texture-r$r" --args="--rate $r" --jobs 1
+done
+python3 tests/corpus.py texture-r0.5 texture-r1 texture-r2.5 texture-r6 --cross-decode
+```
+
+For timing, use each binary directly with `WIDTH HEIGHT 20 ref.rgb --rate 1 out.gif` on the same full-resolution cached reference. Measure only the process and compare files outside the timed section. Run the Rust tests with both `cargo test --locked` and `cargo test --locked --features experimental-texture`.
+
+Both integrated builds reproduced their respective test outputs on all eleven full clips at rate 1. All 44 experimental GIFs from the four-rate sweep passed structure and timing checks. FFmpeg and Pillow agreed on every displayed pixel of the 4,400 frames. The new BD-rate integrals agreed with SciPy to eight decimal places. Format and CLI fixtures, the Rust tests, Clippy and the existing BD-rate reference tests passed.
+
 ## BD-rate analysis after iteration 65
 
 [Interactive comparison](REPORT.html#bd-rate) · [BD-rate data](BD_RATE.csv) · [660 measurements](RESULTS.csv) · [Method and reproduction](GUIDE.md#bd-rate-at-matched-dssim)

@@ -20,6 +20,21 @@ The front end preserves supported constant rates by default. Supply `--fps` to e
 
 `--rate` is a penalty on additional bits and canvas changes, from 0 to 12. Start at 1. Try 0.5 for detail, 2.5 for a smaller output, or 4–8 for tighter limits. Expect detail loss and possible motion trails as this increases. A rate of 0 still uses palette quantization. File size need not change monotonically. Review the result at playback speed.
 
+### Experimental dithering for detailed footage
+
+The [optimization trials](BENCHMARKS.md#iteration-66) include a separate build that diffuses more quantization error in textured regions and varies the cost of updates with local detail. On the 11 full clips it saved an estimated 3.77% in pooled bytes at matched DSSIM. The saving was 0.39% on the three holdouts. It increased flicker on some clips, especially egret. The default build keeps the original rendering policy.
+
+To try the experiment with the video front end, build it in a separate directory and place the wrapper beside its encoder.
+
+```sh
+cargo build --release --locked --features experimental-texture --target-dir work/texture
+cp supergif work/texture/supergif
+cp work/texture/release/supergif work/texture/supergif-encoder
+work/texture/supergif samples/egret.mkv work/texture/egret.gif
+```
+
+### Raw RGB input
+
 For interleaved 8-bit sRGB input, invoke the binary directly. Supply tightly packed frames, top row first.
 
 ```sh
@@ -92,13 +107,13 @@ On the three held-out clips the default used 18.87 MB at 0.433 DSSIM ×1000 and 
 
 **Limitations.** The four-cut edit is still larger than the FFmpeg sierra2_4a output at rate 1. The Wikipedia screen recording has higher DSSIM than gifski Q100. Two new palette weighting experiments made that score worse and were dropped. Smooth skies can show grain. Static-region flicker does not measure motion trails. Review moving content at its intended size and speed.
 
-The default took **5.38 s** on elephant and **6.49 s** on aerial in isolated runs on this Apple silicon Mac. Both are five seconds at 854×480 and 20 fps. Times include the Rust process reading RGB and writing GIF, excluding video extraction and scoring. The pre-review build took 9.45 s and 11.46 s in its original runs.
+The published release took **5.38 s** on elephant and **6.49 s** on aerial in its original isolated runs on this Apple silicon Mac. Both clips are five seconds at 854×480 and 20 fps. Times include the Rust process reading RGB and writing GIF, excluding video extraction and scoring. For the current source, see the [paired timings against a fresh build of the original encoder](BENCHMARKS.md#iteration-66).
 
 ## How it works
 
 1. Detect abrupt histogram changes and accumulated color drift in Oklab. Compare the whole clip against a partition into shots, including all repeated palette bytes. The longest shot uses the global palette. Other shots can carry local tables. The two encodes run concurrently.
-2. Use all original colors for shots with up to 255 distinct RGB values. Otherwise sample across each shot using stratified offsets, split high-variance clusters and refine with six Lloyd passes. Refill duplicate palette slots from poorly represented colors. Share nearest-neighbor searches for exact duplicates while preserving accumulation order. A k-d tree searches the final palette after rounding to sRGB. Smooth shots receive additional lightness resolution. The transform follows [Ottosson's Oklab equations](https://bottosson.github.io/posts/oklab/).
-3. Calibrate the bit price once from the whole clip. At rate zero the bit penalty is zero and the lossy phrase search is skipped. Diffuse Oklab errors in alternating directions using activity on all four sides. Consider the next frame, the change from the previous source pixel and the last reconstructed canvas. Lock exact repeats. Recompute crop bounds after refinement and use disposal 1. Even a fully unchanged frame carries a timed transparent pixel.
+2. Use all original colors for shots with up to 255 distinct RGB values. Otherwise sample across each shot using stratified offsets, split high-variance clusters and refine with six Lloyd passes. Refill duplicate palette slots from poorly represented colors. Share nearest-neighbor searches for exact duplicates while preserving accumulation order. After rounding to sRGB, cache a list of possible nearest colors for each visited Oklab cube. Fall back to the k-d tree on ties, overflow and small inputs. Smooth shots receive additional lightness resolution. The transform follows [Ottosson's Oklab equations](https://bottosson.github.io/posts/oklab/).
+3. Calibrate the bit price once from the whole clip. At rate zero the bit penalty is zero and the lossy phrase search is skipped. Diffuse Oklab errors in alternating directions using two rows of storage and activity on all four sides. Consider the next frame, the change from the previous source pixel and the last reconstructed canvas. Detect repeated RGB frames before conversion and reuse the current pixels for lookahead. Recompute crop bounds after refinement and use disposal 1. Even a fully unchanged frame carries a timed transparent pixel.
 4. Walk live LZW phrase extensions to score alternative symbols against the bits needed to emit the pending prefix and any required CLEAR. Compare the candidate with the original using exact fixed-limit byte counts including sub-block overhead. This is a greedy pixel search with a frame-level check. It does not solve the entire sequence optimally.
 5. Price several dictionary limits and find a shortest path through possible reset points spaced 256 pixels apart. At a reset the encoder can switch between transparent gaps, short-gap repainting, extending matching colors and full repainting without changing the displayed frame. Search up to 12,288 pixels ahead and try sparse longer spans up to 196,608 on compressible regions. Freeze the dictionary after saturation until the selected reset, charging twelve bits for each additional emission. A bounded worker pool handles lossless frame compression. Results are serialized in display order.
 6. Literal pairs use a 128 KiB table with four generation bits. Long prefixes have a direct successor for transparency and a hash table for other symbols. Compute the exact bit count from the current dictionary size and the code width thresholds. Rebase the selected LZW codes for compact color tables when up to 127 opaque entries suffice. The [GIF89a specification](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) defines graphic control, transparency and variable-width LZW. A NETSCAPE2.0 application extension requests continuous looping. No zero-delay tiling is used.
