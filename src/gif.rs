@@ -1,3 +1,4 @@
+use crate::sweep::{edges, first, span, STEP};
 use std::{
     collections::VecDeque,
     sync::{mpsc, Arc, Mutex},
@@ -183,74 +184,20 @@ fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
 }
 fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
     let len = variants[0].len();
-    const STEP: usize = 256;
     let n = len.div_ceil(STEP);
     let mut cost = vec![usize::MAX; n + 1];
     let mut from = vec![(0, 0); n + 1];
     cost[0] = 9;
-    const MAX_STEPS: usize = 48;
-    // Each row holds the minimum cost to the next 48 possible boundaries.
-    // Apply each row immediately. Later rows never relax an earlier node.
-    // At block boundaries also price long edges across low-entropy
-    // spans. Keep the same 16-bit cost limit for frozen dictionaries.
-    const LONG: usize = 15;
-    let length = |k: usize| {
-        if k < MAX_STEPS {
-            k + 1
-        } else {
-            (2 + k - MAX_STEPS) * MAX_STEPS
-        }
-    };
-    let mut reached = vec![0; variants.len()];
+    // Row i holds the cheapest edges from boundary i. Later rows never relax an
+    // earlier node, so its cost is final here.
+    let edges = edges(variants);
     for i in 0..n {
-        let mut row = [(u16::MAX, 0u8); MAX_STEPS + LONG];
-        let count = if i.is_multiple_of(MAX_STEPS) {
-            MAX_STEPS + LONG
-        } else {
-            MAX_STEPS
-        };
-        for (mask, pixels) in variants.iter().enumerate() {
-            // Include the symbol that ended the earlier parse. Without it,
-            // a different continuation could keep that dictionary alive.
-            let start = i * STEP;
-            if let Some(other) =
-                (0..mask).find(|&m| variants[m][start..reached[m]] == pixels[start..reached[m]])
-            {
-                reached[mask] = reached[other];
-                continue;
-            }
-            reached[mask] = len.min((i + length(count - 1)) * STEP);
-            dict.reset(pixels[i * STEP]);
-            let mut frozen = 0usize;
-            let mut pos = i * STEP + 1;
-            'edge: for (delta, edge) in row.iter_mut().take(count).enumerate() {
-                if pos >= len && delta != 0 {
-                    break;
-                }
-                let end = ((i + length(delta)) * STEP).min(len);
-                for (offset, &x) in pixels[pos..end].iter().enumerate() {
-                    let full = dict.next == 4096;
-                    if !dict.extend(x, 4096) && full {
-                        frozen += 12;
-                        if frozen + dict.segment_bits() >= u16::MAX as usize {
-                            reached[mask] = pos + offset + 1;
-                            break 'edge;
-                        }
-                    }
-                }
-                pos = end;
-                let bits = dict.segment_bits() + frozen;
-                debug_assert!(bits < u16::MAX as usize);
-                if bits < edge.0 as usize {
-                    *edge = (bits as u16, mask as u8);
-                }
-            }
-        }
+        let row = &edges[first(i)..first(i + 1)];
         for (k, &(bits, mask)) in row.iter().enumerate() {
             if bits == u16::MAX {
                 break;
             }
-            let j = (i + length(k)).min(n);
+            let j = (i + span(k)).min(n);
             let total = cost[i] + bits as usize;
             if total < cost[j] {
                 cost[j] = total;
@@ -347,6 +294,10 @@ impl Rect {
     fn bounds(data: &[u8], w: usize) -> Option<Self> {
         let (mut l, mut r, mut t, mut b) = (w, 0, data.len() / w, 0);
         for (y, row) in data.chunks_exact(w).enumerate() {
+            // Unlike a search, this test of an empty row vectorizes.
+            if row.iter().fold(255, |all, v| all & v) == 255 {
+                continue;
+            }
             if let Some(x) = row.iter().position(|&v| v != 255) {
                 l = l.min(x);
                 t = t.min(y);

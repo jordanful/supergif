@@ -1,3 +1,6 @@
+use crate::clip::{Clip, Window};
+use std::io::Result;
+
 // Björn Ottosson's Oklab transforms, scaled so a unit is 0.01 in Oklab.
 pub type Lab = [f32; 3];
 pub type Rgb = [u8; 3];
@@ -157,6 +160,57 @@ pub fn samples(pixels: usize, stride: usize) -> impl Iterator<Item = usize> {
     })
 }
 
+// Preserve first occurrence order. A slot holds an RGB key and an index.
+// Index 255 is reserved for transparency, so it also marks an empty slot.
+pub struct Colors {
+    cells: [u32; 1024],
+    rgb: Vec<Rgb>,
+}
+impl Colors {
+    pub fn new() -> Self {
+        Self {
+            cells: [255; 1024],
+            rgb: Vec::new(),
+        }
+    }
+
+    #[inline]
+    fn slot(&self, key: u32) -> usize {
+        let mut i = (key.wrapping_mul(2654435761) >> 22) as usize;
+        while self.cells[i] as u8 != 255 && self.cells[i] >> 8 != key {
+            i = (i + 1) & 1023;
+        }
+        i
+    }
+
+    pub fn index(&self, [r, g, b]: Rgb) -> Option<u8> {
+        let i = self.slot(u32::from_le_bytes([r, g, b, 0]));
+        let index = self.cells[i] as u8;
+        (index != 255).then_some(index)
+    }
+
+    // Stop as soon as an exact palette is impossible.
+    pub fn scan(&mut self, pixels: &[Rgb]) -> bool {
+        let mut last = None;
+        for &c @ [r, g, b] in pixels {
+            if last == Some(c) {
+                continue;
+            }
+            last = Some(c);
+            let key = u32::from_le_bytes([r, g, b, 0]);
+            let i = self.slot(key);
+            if self.cells[i] as u8 == 255 {
+                if self.rgb.len() == 255 {
+                    return false;
+                }
+                self.cells[i] = key << 8 | self.rgb.len() as u32;
+                self.rgb.push(c);
+            }
+        }
+        true
+    }
+}
+
 pub struct Palette {
     pub rgb: Vec<Rgb>,
     pub tree: Tree,
@@ -167,43 +221,45 @@ pub struct Palette {
     pub textured: bool,
 }
 impl Palette {
-    pub fn train(data: &[u8], lut: &[f32; 256]) -> Self {
+    pub fn train(data: Clip, lut: &[f32; 256]) -> Result<Self> {
         // Check the original pixels, since the sampler can miss a rare
         // highlight or an entire one-frame overlay.
-        let mut seen = std::collections::HashSet::new();
-        let mut rgb = Vec::new();
-        for &c in data.as_chunks::<3>().0 {
-            if rgb.last() != Some(&c) && seen.insert(c) {
-                rgb.push(c);
-                if rgb.len() > 255 {
-                    break;
-                }
+        let mut colors = Colors::new();
+        let mut window = Window::new(data);
+        for pos in (0..data.len()).step_by(Window::SIZE) {
+            if !colors.scan(window.at(pos, Window::SIZE)?.as_chunks::<3>().0) {
+                return Self::from_scan(data, lut, None);
             }
         }
-        if rgb.len() <= 255 {
+        Self::from_scan(data, lut, Some(colors))
+    }
+
+    pub fn from_scan(data: Clip, lut: &[f32; 256], colors: Option<Colors>) -> Result<Self> {
+        if let Some(Colors { rgb, .. }) = colors {
             let cols: Vec<_> = rgb.iter().map(|c| lab(c, lut)).collect();
-            return Self {
+            return Ok(Self {
                 rgb,
                 tree: Tree::new(&cols),
                 cols,
                 noise: 0.,
                 exact: true,
                 textured: false,
-            };
+            });
         }
         let pixels = data.len() / 3;
         let stride = (pixels / 90000).max(1);
-        let rgb = data.as_chunks::<3>().0;
+        let mut window = Window::new(data);
         let mut flat = 0;
         let mut points: Vec<_> = samples(pixels, stride)
             .map(|i| {
-                let p = lab(&rgb[i], lut);
-                if i + 1 < pixels && distance(p, lab(&rgb[i + 1], lut)) < 0.5 {
+                let pair = window.at(3 * i, 6)?;
+                let p = lab(pair, lut);
+                if i + 1 < pixels && distance(p, lab(&pair[3..], lut)) < 0.5 {
                     flat += 1;
                 }
-                p
+                Ok(p)
             })
-            .collect();
+            .collect::<Result<_>>()?;
         let textured = flat * 5 <= 4 * points.len();
         let boost = if textured { 1. } else { 1.5 };
         for p in &mut points {
@@ -335,14 +391,14 @@ impl Palette {
             count += 1;
         }
         let noise = errors / count as f32;
-        Self {
+        Ok(Self {
             rgb,
             tree,
             cols,
             noise,
             exact: false,
             textured,
-        }
+        })
     }
 }
 

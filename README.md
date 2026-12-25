@@ -42,7 +42,7 @@ Use `--rate` to trade detail for file size. The default is `1`. Try `0.5` for fi
 supergif --fps 20 --width 640 --rate 2.5 input.mp4 smaller.gif
 ```
 
-Start with a short clip. Supergif keeps the whole video in memory while it encodes.
+Start with a short clip. Supergif stores the decoded frames in a temporary file while it encodes, about 1.5 GB per minute at 854 × 480 and 20 fps.
 
 ## Benchmarks
 

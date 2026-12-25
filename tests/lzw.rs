@@ -1,10 +1,15 @@
 //! Exercise the wire representation independently of the encoder's dictionary.
 #[allow(dead_code)]
+#[path = "../src/clip.rs"]
+mod clip;
+#[allow(dead_code)]
 #[path = "../src/color.rs"]
 mod color;
 #[allow(dead_code)]
 #[path = "../src/rdo.rs"]
 mod rdo;
+#[path = "../src/sweep.rs"]
+mod sweep;
 #[allow(dead_code)]
 mod wire {
     include!("../src/gif.rs");
@@ -255,5 +260,98 @@ mod wire {
         d.prefix = 258;
         d.next = 259;
         assert!(!d.extend(255, 4096));
+    }
+
+    // The specification of `edges`: one dictionary per start and mask.
+    fn separate_parses(variants: &[&[u8]]) -> Vec<crate::sweep::Edge> {
+        let len = variants[0].len();
+        let n = len.div_ceil(STEP);
+        let mut all = Vec::new();
+        let mut dict = Dictionary::new(0);
+        for i in 0..n {
+            let mut row = vec![(u16::MAX, 0); first(i + 1) - first(i)];
+            for (mask, pixels) in variants.iter().enumerate() {
+                dict.reset(pixels[i * STEP]);
+                let mut frozen = 0;
+                let mut pos = i * STEP + 1;
+                for (k, edge) in row.iter_mut().enumerate() {
+                    if pos >= len && k != 0 {
+                        break;
+                    }
+                    let end = ((i + span(k)) * STEP).min(len);
+                    for &x in &pixels[pos..end] {
+                        let full = dict.next == 4096;
+                        if !dict.extend(x, 4096) && full {
+                            frozen += 12;
+                        }
+                    }
+                    pos = end;
+                    let bits = dict.segment_bits() + frozen;
+                    if bits >= u16::MAX as usize {
+                        break;
+                    }
+                    if bits < edge.0 as usize {
+                        *edge = (bits as u16, mask as u8);
+                    }
+                }
+            }
+            all.extend(row);
+        }
+        all
+    }
+
+    #[test]
+    fn one_sweep_prices_every_edge_like_separate_parses() {
+        let mut seed = 1u64;
+        let mut random = move |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed >> 20) as usize % n
+        };
+        let sizes = [
+            1, 2, 255, 256, 257, 12_287, 12_288, 12_289, 24_577, 196_607, 196_865, 300_000,
+        ];
+        for case in 0..60 {
+            let len = *sizes.get(case).unwrap_or(&(1 + random(60_000)));
+            let mut data = Vec::new();
+            while data.len() < len {
+                // The longest possible phrases, then noise that outgrows the
+                // table, then phrases that stay in use after their first start.
+                let (kind, colors) = match len {
+                    196_607 => (1, 1),
+                    196_865 => (0, 256),
+                    300_000 => (0, 40),
+                    _ => (random(5), 1 + random(256)),
+                };
+                let size = 1 + random([50, 2000, 40_000][case % 3]);
+                let width = 1 + random(900);
+                for i in 0..size {
+                    data.push(match kind {
+                        0 => random(colors) as u8,
+                        1 => 255,
+                        2 => (i / 97 % 3 * 85) as u8,
+                        3 if data.len() >= width => data[data.len() - width],
+                        _ => (i % width / 9 + (random(9) == 0) as usize) as u8,
+                    });
+                }
+            }
+            data.truncate(len);
+            let mut masks = vec![data];
+            for _ in 0..case % 4 {
+                let mut mask = masks[random(masks.len())].clone();
+                let from = random(len);
+                let to = len.min(from + 1 + random(3000));
+                for x in mask[from..to].iter_mut().step_by(1 + case % 3) {
+                    *x = 255;
+                }
+                masks.push(mask);
+            }
+            let variants: Vec<&[u8]> = masks.iter().map(|m| m.as_slice()).collect();
+            assert!(
+                edges(&variants) == separate_parses(&variants),
+                "case {case}"
+            );
+        }
     }
 }

@@ -1,9 +1,12 @@
+mod clip;
 mod color;
 mod gif;
 mod rdo;
-use color::{lab, linear_table, Palette};
+mod sweep;
+use clip::{Clip, Source};
+use color::{lab, linear_table, Colors, Palette};
 use gif::Gif;
-use std::{env, fs};
+use std::{env, fs, io};
 
 // Repainting can reduce the temporal penalty. Its motion residual is
 // nonnegative, so the discount cannot exceed either of these two bounds.
@@ -11,13 +14,17 @@ fn hold_bound(penalty: f32, change: f32) -> f32 {
     penalty - (0.5 * penalty).min(0.24 * change / (1. + change))
 }
 
-fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
+fn encode(w: usize, h: usize, fps: usize, src: Clip, rate: f32) -> io::Result<Vec<u8>> {
     let lut = linear_table();
     let stride = 3 * w * h;
     let mut cuts = vec![0];
     let mut last = [0usize; 1024];
     let mut start = last;
-    for (t, frame) in src.chunks_exact(stride).enumerate() {
+    let mut frame = vec![0; stride];
+    let mut previous = Vec::new();
+    let mut colors = Some(Colors::new());
+    for t in 0..src.len() / stride {
+        src.read(t * stride, &mut frame)?;
         let mut hist = [0usize; 1024];
         let sample = (w * h / 1024).max(1);
         for i in color::samples(w * h, sample) {
@@ -43,18 +50,37 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
             start = hist;
         }
         last = hist;
+        // Discover exact colors during the existing scene scan. Revisit
+        // only changed spans and stop comparing once a 256th color occurs.
+        if let Some(set) = colors.as_mut() {
+            const SPAN: usize = 3 * 512;
+            let exact = frame.chunks(SPAN).enumerate().all(|(i, span)| {
+                let offset = i * SPAN;
+                previous.get(offset..offset + span.len()) == Some(span)
+                    || set.scan(span.as_chunks::<3>().0)
+            });
+            if exact {
+                previous.resize(stride, 0);
+                std::mem::swap(&mut frame, &mut previous);
+            } else {
+                colors = None;
+                previous = Vec::new();
+            }
+        }
     }
+    drop(frame);
+    drop(previous);
     cuts.push(src.len());
     // Calibrate once before choosing the shot boundaries. Both complete
     // candidates pay the same price for a bit, including local tables.
-    let reference = Palette::train(src, &lut);
+    let reference = Palette::from_scan(src, &lut, colors)?;
     let rate = rate * (reference.noise / 1.15).clamp(0.10, 1.85);
     let competing = cuts.len() > 2 && !reference.exact;
     let cpus = std::thread::available_parallelism().map_or(1, usize::from);
     let workers = (cpus / if competing { 2 } else { 1 })
         .saturating_sub(1)
         .clamp(1, 8);
-    let try_partition = |bounds: &[usize]| {
+    let try_partition = |bounds: &[usize]| -> io::Result<_> {
         // A GIF global table can be used by any image without a local
         // table, even when the first image itself needs a local table.
         let longest = bounds.windows(2).rev().max_by_key(|p| p[1] - p[0]).unwrap();
@@ -62,42 +88,43 @@ fn encode(w: usize, h: usize, fps: usize, src: &[u8], rate: f32) -> Vec<u8> {
         let global = if bounds.len() == 2 {
             &reference
         } else {
-            local_table = Palette::train(&src[longest[0]..longest[1]], &lut);
+            local_table = Palette::train(src.slice(longest[0]..longest[1]), &lut)?;
             &local_table
         };
         let mut gif = Gif::new(w, h, &global.rgb, workers);
         let mut error = 0.;
         for pair in bounds.windows(2) {
-            let slice = &src[pair[0]..pair[1]];
+            let slice = src.slice(pair[0]..pair[1]);
             let local;
             let pal = if pair == longest {
                 gif.use_global();
                 global
             } else {
-                local = Palette::train(slice, &lut);
+                local = Palette::train(slice, &lut)?;
                 gif.set_local(&local.rgb);
                 &local
             };
-            error += encode_shot(&mut gif, (w, h), fps, slice, rate, pal, competing);
+            error += encode_shot(&mut gif, (w, h), fps, slice, rate, pal, competing)?;
         }
         let bytes = gif.finish();
         let cost = error + bytes.len() as f64 * 8. * (0.11 * rate) as f64;
-        (bytes, cost)
+        Ok((bytes, cost))
     };
     let full = || try_partition(&[0, src.len()]);
     if !competing {
-        return full().0;
+        return Ok(full()?.0);
     }
     // No canvas or dictionary is shared by the two complete alternatives.
     std::thread::scope(|scope| {
         let handle = scope.spawn(full);
         let local = try_partition(&cuts);
         let global = handle.join().unwrap();
-        if local.1 < global.1 {
+        let (local, global) = (local?, global?);
+        Ok(if local.1 < global.1 {
             local.0
         } else {
             global.0
-        }
+        })
     })
 }
 
@@ -105,15 +132,17 @@ fn encode_shot(
     out: &mut Gif,
     (w, h): (usize, usize),
     fps: usize,
-    src: &[u8],
+    src: Clip,
     rate: f32,
     pal: &Palette,
     score: bool,
-) -> f64 {
+) -> io::Result<f64> {
+    if pal.exact {
+        encode_exact(out, (w, h), fps, src, pal)?;
+        return Ok(0.);
+    }
     let lut = linear_table();
     let mut error = 0.;
-    // On an exact palette no distortion budget is necessary.
-    let rate = if pal.exact { 0. } else { rate };
     let textured = cfg!(feature = "experimental-texture") && pal.textured;
     let mut lookup = color::Lookup::new(pal, src.len() / 3);
     let mut nearest = vec![u32::MAX; 65536];
@@ -124,30 +153,34 @@ fn encode_shot(
     // Diffusion never reaches beyond the following scanline.
     let mut err = vec![[0.; 3]; w];
     let mut below = vec![[0.; 3]; w];
-    let mut last = &[][..];
-    let mut frames = src
-        .chunks_exact(3 * w * h)
-        .map(|frame| {
+    let stride = 3 * w * h;
+    let mut last = Vec::new();
+    let mut frames = (0..src.len())
+        .step_by(stride)
+        .map(|pos| -> io::Result<_> {
+            let mut frame = vec![0; stride];
+            src.read(pos, &mut frame)?;
             if frame == last {
-                return None;
+                return Ok(None);
             }
-            last = frame;
+            last.clone_from(&frame);
             let pixels: Vec<_> = frame
                 .as_chunks::<3>()
                 .0
                 .iter()
                 .map(|rgb| lab(rgb, &lut))
                 .collect();
-            Some((frame, pixels))
+            Ok(Some((frame, pixels)))
         })
         .peekable();
     while let Some(current) = frames.next() {
-        if let Some((frame, pixels)) = current {
+        if let Some((frame, pixels)) = current? {
             // A duplicate still counts as the very next frame for temporal
             // pricing. Reuse these pixels for lookahead before emitting a hold.
             let future = frames.peek().map(|next| match next {
-                Some((_, p)) => p.as_slice(),
-                None => pixels.as_slice(),
+                Ok(Some((_, p))) => p.as_slice(),
+                // The next iteration reports a read error.
+                Ok(None) | Err(_) => pixels.as_slice(),
             });
             err.fill([0.; 3]);
             for y in 0..h {
@@ -290,8 +323,65 @@ fn encode_shot(
             }
         }
     }
-    error
+    Ok(error)
 }
+// At zero rate with an exact palette, nearest-color error and hence
+// diffusion are zero. Repaint only pixels that changed on the canvas.
+fn encode_exact(
+    out: &mut Gif,
+    (w, h): (usize, usize),
+    fps: usize,
+    src: Clip,
+    pal: &Palette,
+) -> io::Result<()> {
+    let mut colors = Colors::new();
+    assert!(colors.scan(&pal.rgb));
+    let mut canvas = vec![255; w * h];
+    let mut indices = vec![255; w * h];
+    let stride = 3 * w * h;
+    let mut frame = vec![0; stride];
+    let mut previous = vec![0; stride];
+    for pos in (0..src.len()).step_by(stride) {
+        src.read(pos, &mut frame)?;
+        indices.fill(255);
+        for (y, row) in frame.chunks_exact(3 * w).enumerate() {
+            let start = y * w;
+            if pos != 0 && row == &previous[3 * start..3 * (start + w)] {
+                continue;
+            }
+            let mut run = None;
+            let mut index = 255;
+            for ((&c, &old), target) in row
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .zip(&canvas[start..])
+                .zip(&mut indices[start..])
+            {
+                if run != Some(c) {
+                    run = Some(c);
+                    index = colors.index(c).ok_or_else(clip::changed)?;
+                }
+                if old != index {
+                    *target = index;
+                }
+            }
+        }
+        std::mem::swap(&mut frame, &mut previous);
+        out.frame(
+            &indices,
+            rdo::Model {
+                colors: &pal.cols,
+                targets: &[],
+                canvas: &mut canvas,
+                lambda: 0.,
+            },
+            100 / fps,
+        );
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let argv: Vec<_> = env::args().collect();
     if argv.len() == 2 && argv[1] == "--version" {
@@ -310,8 +400,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if fps == 0 || fps > 50 || 100 % fps != 0 {
         return Err("exact centisecond timing requires 1, 2, 4, 5, 10, 20, 25 or 50 fps".into());
     }
-    let src = fs::read(&argv[4])?;
-    if src.is_empty() || src.len() % (w * h * 3) != 0 {
+    let source = Source::open(&argv[4])?;
+    let src = source.clip();
+    if src.len() == 0 || src.len() % (w * h * 3) != 0 {
         return Err("expected complete RGB24 frames".into());
     }
     let rate = if argv.len() == 8 {
@@ -322,7 +413,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !(0.0..=12.0).contains(&rate) {
         return Err("rate must be in 0..12".into());
     }
-    let gif = encode(w, h, fps, &src, rate);
+    let gif = encode(w, h, fps, src, rate)?;
+    source.check_unchanged()?;
     fs::write(argv.last().unwrap(), gif)?;
     Ok(())
 }
@@ -331,14 +423,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn duplicate_is_lookahead_and_still_gets_a_timed_image() {
     let a = [90; 3];
     let b = [94; 3];
-    let mut pal = Palette::train(&[a, b].concat(), &linear_table());
+    let mut pal = Palette::train(Source::Memory([a, b].concat()).clip(), &linear_table()).unwrap();
     // Exercise temporal pricing with a controlled two-color palette.
     pal.exact = false;
     let change = color::distance(pal.cols[0], pal.cols[1]);
     let rate = 1.2 * change / (0.75 + 2. / (1. + change * 4.));
     let run = |frames: &[[u8; 3]]| {
         let mut gif = Gif::new(1, 1, &pal.rgb, 1);
-        let error = encode_shot(&mut gif, (1, 1), 20, &frames.concat(), rate, &pal, true);
+        let source = Source::Memory(frames.concat());
+        let error = encode_shot(&mut gif, (1, 1), 20, source.clip(), rate, &pal, true).unwrap();
         let data = gif.finish();
         let images = data
             .windows(6)
@@ -369,4 +462,125 @@ fn exact_motion_can_beat_the_unadjusted_hold_threshold() {
             }
         }
     }
+}
+
+#[test]
+fn input_file_matches_memory_and_must_not_change() {
+    // Two noisy shots at different brightness, so both partitions compete.
+    let (w, h) = (40, 30);
+    let mut state = 1u32;
+    let data: Vec<u8> = (0..3 * w * h * 12)
+        .map(|i| {
+            state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+            (state >> 25) as u8 + if i < 3 * w * h * 6 { 0 } else { 128 }
+        })
+        .collect();
+    let path = env::temp_dir().join(format!("supergif-{}.rgb", std::process::id()));
+    fs::write(&path, &data).unwrap();
+    let source = Source::open(path.to_str().unwrap()).unwrap();
+    assert!(matches!(source, Source::File(..)));
+    let bytes = encode(w, h, 20, source.clip(), 1.).unwrap();
+    source.check_unchanged().unwrap();
+    assert!(bytes == encode(w, h, 20, Source::Memory(data).clip(), 1.).unwrap());
+
+    let file = fs::File::options().write(true).open(&path).unwrap();
+    let time = file.metadata().unwrap().modified().unwrap();
+    file.set_modified(time + std::time::Duration::from_secs(9))
+        .unwrap();
+    assert!(source.check_unchanged().is_err());
+    // A frame that is gone must neither panic nor become a shorter GIF.
+    file.set_len((3 * w * h * 9) as u64).unwrap();
+    assert!(encode(w, h, 20, source.clip(), 1.).is_err());
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn exact_palettes_match_the_general_path() {
+    // With the flag cleared and rate zero, the same palette takes the
+    // general path through Oklab and diffusion. It must emit the same bytes.
+    let mut state = 7u32;
+    let mut random = move |n: usize| {
+        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+        ((u64::from(state) * n as u64) >> 32) as usize
+    };
+    let sizes = [(1, 1), (1, 40), (40, 1), (17, 9), (33, 24)];
+    for case in 0..300 {
+        let (w, h) = sizes[case % sizes.len()];
+        let count = [1, 2, 16, 254, 255, 256][random(6)];
+        // Neighboring colors, including black, keep Oklab distances small.
+        let colors: Vec<[u8; 3]> = (0..count)
+            .map(|i| [i % 7, i / 7 % 6, i / 42].map(|v| (v * (1 + case % 30)) as u8))
+            .collect();
+        let mut frame: Vec<_> = (0..w * h)
+            .map(|i| colors[if case % 2 == 0 { i } else { random(count) } % count])
+            .collect();
+        let mut src = Vec::new();
+        for _ in 0..1 + random(12) {
+            // Zero updates make a duplicate. Others change single pixels, a
+            // run, or everything, and can restore an earlier color.
+            for _ in 0..random(4) {
+                let start = random(w * h);
+                let len = [1, 1, w, w * h][random(4)];
+                let c = colors[random(count)];
+                let end = (start + len).min(w * h);
+                frame[start..end].fill(c);
+            }
+            src.extend(frame.iter().flatten());
+        }
+        let source = Source::Memory(src.clone());
+        let mut pal = Palette::train(source.clip(), &linear_table()).unwrap();
+        let mut distinct = Vec::new();
+        for c in src.as_chunks::<3>().0 {
+            if !distinct.contains(c) {
+                distinct.push(*c);
+            }
+        }
+        assert_eq!(pal.exact, distinct.len() <= 255);
+        if !pal.exact {
+            continue;
+        }
+        assert_eq!(pal.rgb, distinct);
+        let run = |pal: &Palette, rate| {
+            let mut gif = Gif::new(w, h, &pal.rgb, 1);
+            let error = encode_shot(&mut gif, (w, h), 20, source.clip(), rate, pal, true).unwrap();
+            assert_eq!(error, 0.);
+            gif.finish()
+        };
+        let fast = run(&pal, 1.);
+        pal.exact = false;
+        assert_eq!(fast, run(&pal, 0.), "case {case}");
+    }
+}
+
+#[test]
+fn last_pixel_can_change_the_palette_strategy() {
+    // The last span has only one pixel. The second frame is otherwise
+    // unchanged, and starts with black just like a zeroed buffer.
+    let w = 1025;
+    let mut src = Vec::new();
+    for _ in 0..2 {
+        for x in 0..w {
+            src.extend([0u8, 0, (x % 255) as u8]);
+        }
+    }
+    for last in [254u8, 255] {
+        *src.last_mut().unwrap() = last;
+        let source = Source::Memory(src.clone());
+        let pal = Palette::train(source.clip(), &linear_table()).unwrap();
+        assert_eq!(pal.exact, last == 254);
+        let mut gif = Gif::new(w, 1, &pal.rgb, 1);
+        let rate = (pal.noise / 1.15).clamp(0.10, 1.85);
+        encode_shot(&mut gif, (w, 1), 20, source.clip(), rate, &pal, false).unwrap();
+        assert_eq!(encode(w, 1, 20, source.clip(), 1.).unwrap(), gif.finish());
+    }
+}
+
+#[test]
+fn unknown_color_after_training_is_an_input_error() {
+    let source = Source::Memory(vec![1, 2, 3]);
+    let pal = Palette::train(source.clip(), &linear_table()).unwrap();
+    let changed = Source::Memory(vec![0, 0, 0]);
+    let mut gif = Gif::new(1, 1, &pal.rgb, 1);
+    let err = encode_exact(&mut gif, (1, 1), 20, changed.clip(), &pal).unwrap_err();
+    assert_eq!(err.to_string(), "input changed while encoding");
 }
