@@ -16,12 +16,13 @@ name="supergif-$tag-$target"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/$name" dist
-cp supergif release/INSTALL.md "$stage/$name/"
+cp supergif release/INSTALL.md LICENSE "$stage/$name/"
 cp "$binary" "$stage/$name/supergif-encoder"
 COPYFILE_DISABLE=1 tar -czf "dist/$name.tar.gz" -C "$stage" "$name"
 
 mkdir "$stage/test"
 tar -xzf "dist/$name.tar.gz" -C "$stage/test"
+cmp LICENSE "$stage/test/$name/LICENSE"
 cd "$stage/test/$name"
 test "$(./supergif --version)" = "$version"
 ./supergif --help >/dev/null

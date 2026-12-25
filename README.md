@@ -55,3 +55,7 @@ We estimated total file size savings at matched image quality using five-second 
 | FFmpeg + gifsicle `--lossy=80` | 32.2% |
 
 [Technical guide](GUIDE.md) · [Reproduce the benchmarks](GUIDE.md#reproduce-the-benchmarks) · [Raw measurements](RESULTS.csv) · [Footage and credits](CORPUS.md)
+
+## License
+
+Supergif is licensed under the [MIT License](LICENSE). Third-party footage in the example GIFs and benchmarks retains its [original licenses and credits](CORPUS.md).
