@@ -1,10 +1,14 @@
-### What's new in 0.1.1
+### What's new in 0.1.2
 
-The default encoder finished the 11-clip benchmark in **41.16 seconds**, down from 52.00 seconds on the same Apple silicon Mac. All 11 GIFs were byte-identical at rate 1. The encoder now caches palette candidates, skips redundant work on held pixels and repeated frames, and uses two rows of memory for error diffusion.
+Supergif uses less memory on long clips and encodes low-color animations faster. The command line and default image settings are unchanged.
 
-An optional texture-aware dithering experiment saved an estimated 3.77% in pooled bytes at matched DSSIM. Savings fell to 0.39% on the three holdout clips, and flicker increased on some footage. The prebuilt binaries use the default encoder. To try the experiment, [build from source](https://github.com/jordanful/supergif/blob/v0.1.1/GUIDE.md#experimental-dithering-for-detailed-footage) with `--features experimental-texture`.
+- The encoder reads regular RGB files a few frames at a time. The video CLI still needs temporary disk space for decoded frames, about 1.5 GB per minute at 854 × 480 and 20 fps. Piped RGB input stays in memory.
+- Shots with up to 255 colors use direct palette lookup. This helps lossless screen captures and graphics. Video compression can add enough colors to bypass this shortcut.
+- The encoder shares work across overlapping LZW searches while keeping the same reset choices.
 
-[Full benchmarks and tradeoffs](https://github.com/jordanful/supergif/blob/v0.1.1/BENCHMARKS.md#iteration-66)
+In one run on an Apple M4 Max, the Rust encoder took **19.47 seconds** across the 11 benchmark clips, down from **23.30 seconds** with 0.1.1. This excludes video decoding. All 11 GIFs matched the previous version byte for byte at the default rate.
+
+Keep raw input files unchanged during encoding. If the encoder detects a size or modification time change, it stops before writing the GIF.
 
 ### Homebrew
 
@@ -33,4 +37,4 @@ Install Python 3.11+ and FFmpeg (including ffprobe) for video input. Extract the
 
 Keep both executables together. The macOS builds are not notarized. Use `SHA256SUMS` to verify downloads.
 
-[Compare example GIFs](https://jordanful.github.io/supergif/) · [Encoder guide](https://github.com/jordanful/supergif/blob/v0.1.1/GUIDE.md)
+[Compare example GIFs](https://jordanful.github.io/supergif/) · [Encoder guide](https://github.com/jordanful/supergif/blob/v0.1.2/GUIDE.md)
