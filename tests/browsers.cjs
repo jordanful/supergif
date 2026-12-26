@@ -15,8 +15,16 @@ for(let t=0; t<20; t++) {
     raw[offset + (y<40 ? (tick===t ? 0:2) : 1)] = 255;
   }
 }
-fs.writeFileSync(dir+"/clock.rgb", raw);
-execFileSync("target/release/supergif", ["120","80","20",dir+"/clock.rgb",dir+"/clock.gif"]);
+const header = Buffer.from("P6\n120 80\n255\n");
+const stride = 120 * 80 * 3;
+const chunks = [];
+for (let t = 0; t < 20; t++) {
+  chunks.push(header, raw.subarray(t * stride, (t + 1) * stride));
+}
+fs.writeFileSync(dir+"/clock.ppm", Buffer.concat(chunks));
+const ts = ["# timecode format v2", ...Array.from({length: 20}, (_, i) => String(i * 50))].join("\n") + "\n";
+fs.writeFileSync(dir+"/clock.ts", ts);
+execFileSync("target/release/supergif", ["--ppm",dir+"/clock.ppm","--timestamps",dir+"/clock.ts",dir+"/clock.gif"]);
 const gif = fs.readFileSync(dir+"/clock.gif").toString("base64");
 
 async function check(engine, options) {
