@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Decode a video with FFmpeg and pass its RGB24 frames to the Rust encoder."""
+"""Decode a video with FFmpeg and pipe its PPM frames and timestamps to the Rust encoder."""
 import argparse
 from fractions import Fraction
 import json
-import sys
-import shutil
+import os
 from pathlib import Path
+import shutil
+import stat
 import subprocess as sp
-import tempfile
+import sys
 
 
 def rate(value):
@@ -15,6 +16,13 @@ def rate(value):
         return Fraction(value)
     except (ValueError, TypeError, ZeroDivisionError):
         return None
+
+
+def fps_arg(value):
+    parsed = rate(value)
+    if parsed is None or parsed <= 0:
+        raise argparse.ArgumentTypeError("fps must be a positive number")
+    return value
 
 
 def main():
@@ -29,12 +37,33 @@ def main():
         sys.exit(sp.call([exe, "--version"]))
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
-    allowed = [1, 2, 4, 5, 10, 20, 25, 50]
-    parser.add_argument("--fps", type=int, choices=allowed, help="explicitly resample to this frame rate")
+    parser.add_argument(
+        "--fps",
+        type=fps_arg,
+        help="resample to a positive numeric frame rate (default: preserve input timestamps)",
+    )
+    parser.add_argument(
+        "--over-50fps",
+        default="clamp",
+        choices=["clamp", "slowdown", "keep"],
+        help="how to handle >50 fps (<20 ms) frames: clamp (drop frames), slowdown (2 cs min), or keep as-is",
+    )
     parser.add_argument("--rate", default=1.0, type=float, help="0 to 12, higher favors smaller files")
     parser.add_argument("--width", type=int, help="resize while keeping aspect ratio")
     a = parser.parse_args()
-    if a.output.resolve() == a.source.resolve():
+    is_fd = (
+        a.source.parent in (Path("/dev/fd"), Path("/proc/self/fd"))
+        and a.source.name.isdigit()
+        and a.source.exists()
+    )
+    is_pipe = str(a.source) in ("-", "/dev/stdin") or is_fd or (
+        a.source.exists()
+        and (
+            stat.S_ISFIFO(a.source.stat().st_mode)
+            or stat.S_ISSOCK(a.source.stat().st_mode)
+        )
+    )
+    if not is_pipe and a.output.resolve() == a.source.resolve():
         parser.error("input and output must be different files")
     if not 0 <= a.rate <= 12 or (a.width is not None and not 1 <= a.width <= 65535):
         parser.error("rate must be 0..12 and width must be 1..65535")
@@ -43,52 +72,79 @@ def main():
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             parser.error(f"{tool} is required, install FFmpeg and add it to PATH")
-    try:
-        streams = json.loads(sp.check_output([
-            "ffprobe", "-v", "error", "-show_streams", "-select_streams", "v:0",
-            "-of", "json", a.source]))["streams"]
-    except sp.CalledProcessError:
-        parser.error("ffprobe could not read the input")
-    if not streams:
-        parser.error("input contains no video stream")
-    stream = streams[0]
-    fps = a.fps
-    if fps is None:
-        avg = rate(stream.get("avg_frame_rate"))
-        if avg not in allowed or avg != rate(stream.get("r_frame_rate")):
-            parser.error("specify --fps to choose an exact GIF rate for this source")
-        fps = int(avg)
-    filters = [f"fps={fps}"]
+    if not is_pipe:
+        try:
+            streams = json.loads(sp.check_output([
+                "ffprobe", "-v", "error", "-show_streams", "-select_streams", "v:0",
+                "-of", "json", a.source]))["streams"]
+        except sp.CalledProcessError:
+            parser.error("ffprobe could not read the input")
+        if not streams:
+            parser.error("input contains no video stream")
+    filters = []
+    if a.fps is not None:
+        filters.append(f"fps={a.fps}")
     if a.width:
         filters.append(f"scale={a.width}:-1:flags=lanczos")
-    with tempfile.TemporaryDirectory() as tmp:
-        raw = Path(tmp) / "input.rgb"
-        # Read the dimensions FFmpeg actually emits, including rotation metadata.
-        proc = sp.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", a.source,
-                         "-map", "0:v:0", "-vf", ",".join(filters), "-c:v", "ppm",
-                         "-pix_fmt", "rgb24", "-f", "image2pipe", "-"], stdout=sp.PIPE)
-        try:
-            dims = None
-            with raw.open("wb") as f:
-                while magic := proc.stdout.readline():
-                    size = proc.stdout.readline()
-                    if magic != b"P6\n" or proc.stdout.readline() != b"255\n":
-                        raise ValueError("invalid RGB frame header")
-                    if dims is not None and size != dims:
-                        raise ValueError("resolution changed midstream")
-                    dims = size
-                    w, h = map(int, dims.split())
-                    block = proc.stdout.read(3*w*h)
-                    if len(block) != 3*w*h:
-                        raise ValueError("truncated RGB frame")
-                    f.write(block)
-            if proc.wait() != 0 or dims is None:
-                parser.error("FFmpeg could not decode the source")
-        finally:
-            if proc.poll() is None:
+    filter_chain = f"{','.join(filters)}," if filters else ""
+    filter_complex = f"[0:v:0]{filter_chain}split=2[v1][v2]"
+
+    r_ppm, w_ppm = os.pipe()
+    r_ts, w_ts = os.pipe()
+    open_fds = {r_ppm, w_ppm, r_ts, w_ts}
+
+    def close_fds(*fds):
+        for fd in fds:
+            if fd in open_fds:
+                os.close(fd)
+                open_fds.remove(fd)
+
+    extra_in_fds = ()
+    if is_fd:
+        fd = int(a.source.name)
+        if fd > 2:
+            extra_in_fds = (fd,)
+
+    ffmpeg = None
+    enc = None
+    try:
+        ffmpeg = sp.Popen(
+            [
+                "ffmpeg", "-nostdin", "-v", "error", "-i", a.source,
+                "-filter_complex", filter_complex,
+                "-map", "[v1]", "-enc_time_base", "1/1000", "-fps_mode", "vfr", "-c:v", "ppm",
+                "-pix_fmt", "rgb24", "-f", "image2pipe", f"pipe:{w_ppm}",
+                "-map", "[v2]", "-enc_time_base", "1/1000", "-fps_mode", "vfr", "-c:v", "wrapped_avframe",
+                "-f", "mkvtimestamp_v2", f"pipe:{w_ts}",
+            ],
+            pass_fds=(w_ppm, w_ts, *extra_in_fds),
+        )
+        close_fds(w_ppm, w_ts)
+        enc = sp.Popen(
+            [
+                exe,
+                "--ppm", f"/dev/fd/{r_ppm}",
+                "--timestamps", f"/dev/fd/{r_ts}",
+                "--over-50fps", a.over_50fps,
+                "--rate", str(a.rate),
+                a.output,
+            ],
+            stdin=sp.DEVNULL,
+            pass_fds=(r_ppm, r_ts),
+        )
+        close_fds(r_ppm, r_ts)
+        enc_rc = enc.wait()
+        ff_rc = ffmpeg.wait()
+        if ff_rc != 0:
+            parser.error("FFmpeg could not decode the source")
+        if enc_rc != 0:
+            sys.exit(enc_rc)
+    finally:
+        close_fds(*list(open_fds))
+        for proc in (enc, ffmpeg):
+            if proc is not None and proc.poll() is None:
                 proc.kill()
                 proc.wait()
-        sp.run([exe, str(w), str(h), str(fps), raw, "--rate", str(a.rate), a.output], check=True)
 
 
 if __name__ == "__main__":

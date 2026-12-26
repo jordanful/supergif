@@ -45,6 +45,19 @@ def prepare(src, root, quick):
         (root/'tmp.rgb').replace(ref)
     n, r = divmod(ref.stat().st_size, 3*w*h)
     assert n and not r
+    ppm = root/'ref.ppm'
+    if not ppm.exists():
+        stride = 3 * w * h
+        header = f'P6\n{w} {h}\n255\n'.encode()
+        tmp_ppm = root/'tmp.ppm'
+        with ref.open('rb') as src_f, tmp_ppm.open('wb') as dst_f:
+            for _ in range(n):
+                dst_f.write(header)
+                dst_f.write(src_f.read(stride))
+        tmp_ppm.replace(ppm)
+    ts = root/'ref.ts'
+    if not ts.exists():
+        ts.write_text('# timecode format v2\n' + '\n'.join(str(i * 50) for i in range(n)) + '\n')
     return w, h, n
 
 
@@ -145,7 +158,7 @@ def main():
         else:
             if not (root/'ff-256-sierra2_4a.json').exists():
                 ap.error(f'run --baseline with the same sample and resolution before scoring {src}')
-            jobs = [(args.name, [ENC, w, h, 20, root/'ref.rgb', *args.args.split()])]
+            jobs = [(args.name, [ENC, '--ppm', root/'ref.ppm', '--timestamps', root/'ref.ts', *args.args.split()])]
         basefile = root/'ff-256-sierra2_4a.json'
         log(f'\n### {mode} · {src.name} ({digest}) · {w}×{h}, {n} frames · {rev}\n')
         if args.note or args.args:

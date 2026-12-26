@@ -26,6 +26,10 @@ cmp LICENSE "$stage/test/$name/LICENSE"
 cd "$stage/test/$name"
 test "$(./supergif --version)" = "$version"
 ./supergif --help >/dev/null
-dd if=/dev/zero of=input.rgb bs=768 count=2
-./supergif-encoder 16 16 20 input.rgb out.gif
+for _ in 1 2; do
+  printf 'P6\n16 16\n255\n'
+  dd if=/dev/zero bs=768 count=1 status=none
+done > input.ppm
+printf '# timecode format v2\n0\n50\n' > timestamps.txt
+./supergif-encoder --ppm input.ppm --timestamps timestamps.txt out.gif
 test "$(head -c 6 out.gif)" = GIF89a

@@ -592,24 +592,28 @@ impl Gif {
         }
         self.bytes.push(0);
     }
-    pub fn hold(&mut self, delay: usize) {
+    pub fn hold(&mut self, mut delay: usize) {
         self.flush();
         // Leave the whole canvas alone. The transparent index uses the GCT
         // even when adjacent frames use a local palette.
         let mut bits = Bits::start();
         bits.put(255, 9);
         bits.put(257, 9);
-        self.image(
-            Rect {
-                x: 0,
-                y: 0,
-                width: 1,
-                height: 1,
-            },
-            &bits.finish(),
-            delay,
-            &[],
-        );
+        let stream = bits.finish();
+        let area = Rect {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+        };
+        loop {
+            let step = delay.min(u16::MAX as usize);
+            self.image(area, &stream, step, &[]);
+            delay -= step;
+            if delay == 0 {
+                break;
+            }
+        }
     }
     pub fn frame(&mut self, data: &[u8], model: crate::rdo::Model<'_>, delay: usize) {
         let w = self.width;
@@ -670,13 +674,16 @@ impl Gif {
                 result: tx,
             })
             .unwrap();
+        let first_delay = delay.min(u16::MAX as usize);
         self.pending.push_back(Pending {
             area,
             local: self.local.clone(),
-            delay,
+            delay: first_delay,
             result: rx,
         });
-        if self.pending.len() >= self.workers.len() * 2 {
+        if delay > u16::MAX as usize {
+            self.hold(delay - first_delay);
+        } else if self.pending.len() >= self.workers.len() * 2 {
             self.emit_next();
         }
     }
