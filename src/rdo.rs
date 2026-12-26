@@ -45,43 +45,62 @@ impl Model<'_> {
             // A hold can only extend with transparency or the canvas
             // color. Both have zero extra distortion and transparency
             // wins ties, so a direct hit needs no target or sibling scan.
-            if *v == 255 && transparent[prefix] != 0 {
-                prefix = transparent[prefix] as usize;
-                continue;
-            }
-            let old = self.canvas[i];
-            let target = self.targets[i];
-            let cost = |code: u8| {
-                let color = if code == 255 { old } else { code };
-                if color == 255 || (*v == 255 && color != old) {
-                    return f32::INFINITY;
+            if *v == 255 {
+                if transparent[prefix] != 0 {
+                    prefix = transparent[prefix] as usize;
+                    continue;
                 }
-                distance(target.x, self.colors[color as usize])
-                    + if color == old { 0. } else { target.penalty }
-            };
-            let d0 = cost(*v);
-            let weight = target.bit_weight;
-            let bits = if next == 4096 { 24 } else { width };
-            let mut best = d0 + weight * self.lambda * bits as f32;
-            let mut child = children[prefix];
-            let mut winner = 0;
-            while child != 0 {
-                let link = links[child as usize];
-                let d = cost(link.symbol);
-                if d < best {
-                    best = d;
-                    winner = child;
-                    if d <= d0 {
-                        break;
+                let old = self.canvas[i];
+                if old != 255 {
+                    let mut child = children[prefix];
+                    while child != 0 {
+                        let link = links[child as usize];
+                        if link.symbol == old {
+                            *v = old;
+                            prefix = child as usize;
+                            break;
+                        }
+                        child = link.sibling;
+                    }
+                    if *v != 255 {
+                        continue;
                     }
                 }
-                child = link.sibling;
-            }
-            if winner != 0 {
-                *v = links[winner as usize].symbol;
-                distortion += (best - d0) / weight;
-                prefix = winner as usize;
-                continue;
+            } else {
+                let old = self.canvas[i];
+                let target = self.targets[i];
+                let cost = |code: u8| {
+                    let color = if code == 255 { old } else { code };
+                    if color == 255 {
+                        return f32::INFINITY;
+                    }
+                    distance(target.x, self.colors[color as usize])
+                        + if color == old { 0. } else { target.penalty }
+                };
+                let d0 = cost(*v);
+                let weight = target.bit_weight;
+                let bits = if next == 4096 { 24 } else { width };
+                let mut best = d0 + weight * self.lambda * bits as f32;
+                let mut child = children[prefix];
+                let mut winner = 0;
+                while child != 0 {
+                    let link = links[child as usize];
+                    let d = cost(link.symbol);
+                    if d < best {
+                        best = d;
+                        winner = child;
+                        if d <= d0 {
+                            break;
+                        }
+                    }
+                    child = link.sibling;
+                }
+                if winner != 0 {
+                    *v = links[winner as usize].symbol;
+                    distortion += (best - d0) / weight;
+                    prefix = winner as usize;
+                    continue;
+                }
             }
             if next == 4096 {
                 children.fill(0);

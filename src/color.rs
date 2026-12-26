@@ -413,6 +413,7 @@ struct Cell {
 
 pub struct Lookup<'a> {
     pal: &'a Palette,
+    cols: [Lab; 256],
     scale: f32,
     cells: Vec<Cell>,
 }
@@ -435,8 +436,11 @@ impl<'a> Lookup<'a> {
         } else {
             65536
         };
+        let mut cols = [[0.; 3]; 256];
+        cols[..pal.cols.len()].copy_from_slice(&pal.cols);
         Self {
             pal,
+            cols,
             scale,
             cells: vec![Cell::default(); size],
         }
@@ -494,7 +498,7 @@ impl<'a> Lookup<'a> {
             let mut best = (0, f32::INFINITY);
             let mut tied = true;
             for &index in &cell.choices[..cell.count as usize] {
-                let d = distance(x, self.pal.cols[index as usize]);
+                let d = distance(x, self.cols[index as usize]);
                 if d < best.1 {
                     best = (index, d);
                     tied = false;
