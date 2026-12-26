@@ -1,15 +1,21 @@
+#[cfg(unix)]
+use std::os::unix::fs::FileExt;
+#[cfg(not(unix))]
+use std::sync::Mutex;
 use std::{
     fs::{File, Metadata},
     io::{self, BufRead, BufReader, Error, ErrorKind, Read, Result, Seek, SeekFrom},
     ops::Range,
-    sync::Mutex,
 };
 
 // Encoding takes several passes over the RGB24 frames. A regular PPM file stays
 // on disk, so memory does not grow with the clip. A pipe can be read only once.
 pub enum Source {
-    // The two concurrent partitions share one handle.
+    // On Unix, pread allows lock-free concurrent reads from both partitions.
     File {
+        #[cfg(unix)]
+        file: File,
+        #[cfg(not(unix))]
         file: Mutex<File>,
         meta: Metadata,
         frame_stride: usize,
@@ -142,15 +148,11 @@ fn read_ppm_stream<R: BufRead>(mut reader: R) -> Result<(usize, usize, Source)> 
             Some(_) => {}
         }
         let start = data.len();
-        data.resize(start + stride, 0);
-        reader
-            .read_exact(&mut data[start..])
-            .map_err(|e| match e.kind() {
-                ErrorKind::UnexpectedEof => {
-                    Error::new(ErrorKind::UnexpectedEof, "truncated PPM frame")
-                }
-                _ => e,
-            })?;
+        data.reserve(stride);
+        reader.by_ref().take(stride as u64).read_to_end(&mut data)?;
+        if data.len() != start + stride {
+            return Err(Error::new(ErrorKind::UnexpectedEof, "truncated PPM frame"));
+        }
     }
     let Some((w, h)) = dims else {
         return Err(Error::new(
@@ -223,6 +225,9 @@ impl Source {
                 w,
                 h,
                 Self::File {
+                    #[cfg(unix)]
+                    file,
+                    #[cfg(not(unix))]
                     file: Mutex::new(file),
                     meta,
                     frame_stride: stride,
@@ -283,6 +288,9 @@ impl Source {
             file, meta: old, ..
         } = self
         {
+            #[cfg(unix)]
+            let new = file.metadata()?;
+            #[cfg(not(unix))]
             let new = file.lock().unwrap().metadata()?;
             // Not every platform and file system has modification times.
             if new.len() != old.len() || new.modified().ok() != old.modified().ok() {
@@ -327,6 +335,7 @@ impl<'a> Clip<'a> {
                 offsets,
                 ..
             } => {
+                #[cfg(not(unix))]
                 let mut file = file.lock().unwrap();
                 let stride = *frame_stride;
                 let mut abs_pos = pos;
@@ -336,8 +345,14 @@ impl<'a> Clip<'a> {
                     let in_frame = abs_pos % stride;
                     let chunk = dst.len().min(stride - in_frame);
                     let file_offset = offsets[frame_idx] + in_frame as u64;
-                    file.seek(SeekFrom::Start(file_offset))?;
-                    file.read_exact(&mut dst[..chunk]).map_err(|e| match e.kind() {
+                    #[cfg(unix)]
+                    let res = file.read_exact_at(&mut dst[..chunk], file_offset);
+                    #[cfg(not(unix))]
+                    let res = {
+                        file.seek(SeekFrom::Start(file_offset))?;
+                        file.read_exact(&mut dst[..chunk])
+                    };
+                    res.map_err(|e| match e.kind() {
                         ErrorKind::UnexpectedEof => changed(),
                         _ => e,
                     })?;
