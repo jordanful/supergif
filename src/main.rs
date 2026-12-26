@@ -3,10 +3,17 @@ mod color;
 mod gif;
 mod rdo;
 mod sweep;
+mod timing;
 use clip::{Clip, Source};
 use color::{lab, linear_table, Colors, Palette};
 use gif::Gif;
 use std::{env, fs, io};
+use timing::Over50Fps;
+
+const USAGE: &str = "\
+Usage:
+  supergif --ppm input.ppm --timestamps timestamps.txt [--rate 0..12] [--over-50fps clamp|slowdown|keep] output.gif
+  supergif input.ppm timestamps.txt [--rate 0..12] [--over-50fps clamp|slowdown|keep] output.gif";
 
 // Repainting can reduce the temporal penalty. Its motion residual is
 // nonnegative, so the discount cannot exceed either of these two bounds.
@@ -14,9 +21,10 @@ fn hold_bound(penalty: f32, change: f32) -> f32 {
     penalty - (0.5 * penalty).min(0.24 * change / (1. + change))
 }
 
-fn encode(w: usize, h: usize, fps: usize, src: Clip, rate: f32) -> io::Result<Vec<u8>> {
+fn encode(w: usize, h: usize, delays: &[usize], src: Clip, rate: f32) -> io::Result<Vec<u8>> {
     let lut = linear_table();
     let stride = 3 * w * h;
+    assert_eq!(delays.len(), src.len() / stride);
     let mut cuts = vec![0];
     let mut last = [0usize; 1024];
     let mut start = last;
@@ -95,6 +103,7 @@ fn encode(w: usize, h: usize, fps: usize, src: Clip, rate: f32) -> io::Result<Ve
         let mut error = 0.;
         for pair in bounds.windows(2) {
             let slice = src.slice(pair[0]..pair[1]);
+            let shot_delays = &delays[pair[0] / stride..pair[1] / stride];
             let local;
             let pal = if pair == longest {
                 gif.use_global();
@@ -104,7 +113,7 @@ fn encode(w: usize, h: usize, fps: usize, src: Clip, rate: f32) -> io::Result<Ve
                 gif.set_local(&local.rgb);
                 &local
             };
-            error += encode_shot(&mut gif, (w, h), fps, slice, rate, pal, competing)?;
+            error += encode_shot(&mut gif, (w, h), shot_delays, slice, rate, pal, competing)?;
         }
         let bytes = gif.finish();
         let cost = error + bytes.len() as f64 * 8. * (0.11 * rate) as f64;
@@ -131,14 +140,14 @@ fn encode(w: usize, h: usize, fps: usize, src: Clip, rate: f32) -> io::Result<Ve
 fn encode_shot(
     out: &mut Gif,
     (w, h): (usize, usize),
-    fps: usize,
+    delays: &[usize],
     src: Clip,
     rate: f32,
     pal: &Palette,
     score: bool,
 ) -> io::Result<f64> {
     if pal.exact {
-        encode_exact(out, (w, h), fps, src, pal)?;
+        encode_exact(out, (w, h), delays, src, pal)?;
         return Ok(0.);
     }
     let lut = linear_table();
@@ -157,11 +166,12 @@ fn encode_shot(
     let mut last = Vec::new();
     let mut frames = (0..src.len())
         .step_by(stride)
-        .map(|pos| -> io::Result<_> {
+        .zip(delays.iter().copied())
+        .map(|(pos, delay)| -> io::Result<_> {
             let mut frame = vec![0; stride];
             src.read(pos, &mut frame)?;
             if frame == last {
-                return Ok(None);
+                return Ok((None, delay));
             }
             last.clone_from(&frame);
             let pixels: Vec<_> = frame
@@ -170,17 +180,18 @@ fn encode_shot(
                 .iter()
                 .map(|rgb| lab(rgb, &lut))
                 .collect();
-            Ok(Some((frame, pixels)))
+            Ok((Some((frame, pixels)), delay))
         })
         .peekable();
     while let Some(current) = frames.next() {
-        if let Some((frame, pixels)) = current? {
+        let (data, delay) = current?;
+        if let Some((frame, pixels)) = data {
             // A duplicate still counts as the very next frame for temporal
             // pricing. Reuse these pixels for lookahead before emitting a hold.
             let future = frames.peek().map(|next| match next {
-                Ok(Some((_, p))) => p.as_slice(),
+                Ok((Some((_, p)), _)) => p.as_slice(),
                 // The next iteration reports a read error.
-                Ok(None) | Err(_) => pixels.as_slice(),
+                Ok((None, _)) | Err(_) => pixels.as_slice(),
             });
             err.fill([0.; 3]);
             for y in 0..h {
@@ -311,10 +322,10 @@ fn encode_shot(
                     canvas: &mut canvas,
                     lambda: 0.11 * rate,
                 },
-                100 / fps,
+                delay,
             );
         } else {
-            out.hold(100 / fps);
+            out.hold(delay);
         }
         // Only competing partitions use this sum, including repeated frames.
         if score {
@@ -325,12 +336,13 @@ fn encode_shot(
     }
     Ok(error)
 }
+
 // At zero rate with an exact palette, nearest-color error and hence
 // diffusion are zero. Repaint only pixels that changed on the canvas.
 fn encode_exact(
     out: &mut Gif,
     (w, h): (usize, usize),
-    fps: usize,
+    delays: &[usize],
     src: Clip,
     pal: &Palette,
 ) -> io::Result<()> {
@@ -341,7 +353,7 @@ fn encode_exact(
     let stride = 3 * w * h;
     let mut frame = vec![0; stride];
     let mut previous = vec![0; stride];
-    for pos in (0..src.len()).step_by(stride) {
+    for (pos, &delay) in (0..src.len()).step_by(stride).zip(delays) {
         src.read(pos, &mut frame)?;
         indices.fill(255);
         for (y, row) in frame.chunks_exact(3 * w).enumerate() {
@@ -376,10 +388,108 @@ fn encode_exact(
                 canvas: &mut canvas,
                 lambda: 0.,
             },
-            100 / fps,
+            delay,
         );
     }
     Ok(())
+}
+
+#[derive(Debug, PartialEq)]
+struct Cli {
+    ppm: String,
+    timestamps: String,
+    over_50fps: Over50Fps,
+    rate: f32,
+    output: String,
+}
+
+fn parse_cli(argv: &[String]) -> Result<Cli, String> {
+    let mut ppm: Option<String> = None;
+    let mut timestamps: Option<String> = None;
+    let mut over_50fps: Option<Over50Fps> = None;
+    let mut rate: Option<f32> = None;
+    let mut positionals: Vec<String> = Vec::new();
+    let mut i = 1;
+    let mut after_sep = false;
+
+    let take_value = |i: &mut usize, flag: &str| -> Result<String, String> {
+        *i += 1;
+        argv.get(*i)
+            .cloned()
+            .ok_or_else(|| format!("missing value for {flag}\n{USAGE}"))
+    };
+
+    while i < argv.len() {
+        let arg = &argv[i];
+        if !after_sep && arg == "--" {
+            after_sep = true;
+            i += 1;
+            continue;
+        }
+        if !after_sep && arg.starts_with('-') && arg.len() > 1 {
+            match arg.as_str() {
+                "--ppm" => {
+                    if ppm.is_some() {
+                        return Err(format!("duplicate option --ppm\n{USAGE}"));
+                    }
+                    ppm = Some(take_value(&mut i, "--ppm")?);
+                }
+                "--timestamps" => {
+                    if timestamps.is_some() {
+                        return Err(format!("duplicate option --timestamps\n{USAGE}"));
+                    }
+                    timestamps = Some(take_value(&mut i, "--timestamps")?);
+                }
+                "--over-50fps" => {
+                    if over_50fps.is_some() {
+                        return Err(format!("duplicate option --over-50fps\n{USAGE}"));
+                    }
+                    let val = take_value(&mut i, "--over-50fps")?;
+                    over_50fps = Some(val.parse()?);
+                }
+                "--rate" => {
+                    if rate.is_some() {
+                        return Err(format!("duplicate option --rate\n{USAGE}"));
+                    }
+                    let val = take_value(&mut i, "--rate")?;
+                    rate = Some(
+                        val.parse::<f32>()
+                            .map_err(|_| format!("invalid --rate value: {val:?}"))?,
+                    );
+                }
+                _ => return Err(format!("unknown option: {arg}\n{USAGE}")),
+            }
+        } else {
+            positionals.push(arg.clone());
+        }
+        i += 1;
+    }
+
+    let rate = rate.unwrap_or(1.0);
+    if !(0.0..=12.0).contains(&rate) {
+        return Err("rate must be in 0..12".into());
+    }
+    let over_50fps = over_50fps.unwrap_or(Over50Fps::Clamp);
+
+    let (ppm, timestamps, output) = match (ppm, timestamps, positionals.as_slice()) {
+        (Some(p), Some(ts), [out]) => (p, ts, out.clone()),
+        (Some(p), None, [ts, out]) => (p, ts.clone(), out.clone()),
+        (None, Some(ts), [p, out]) => (p.clone(), ts, out.clone()),
+        (None, None, [p, ts, out]) => (p.clone(), ts.clone(), out.clone()),
+        _ => return Err(USAGE.into()),
+    };
+
+    if ppm == "-" && timestamps == "-" {
+        return Err("cannot read both video and timestamps from stdin".into());
+    }
+
+    Ok(Cli {
+        ppm,
+        timestamps,
+        over_50fps,
+        rate,
+        output,
+    })
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -388,34 +498,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("supergif {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
-    if argv.len() != 6 && (argv.len() != 8 || argv[5] != "--rate") {
-        return Err("Usage: supergif WIDTH HEIGHT FPS input.rgb [--rate 0..12] output.gif".into());
+    let cli = parse_cli(&argv)?;
+
+    // Read video and timestamps concurrently so two pipes (e.g. from FFmpeg)
+    // can drain simultaneously without deadlocking on OS pipe buffers.
+    let (video_res, ts_res) = std::thread::scope(|s| {
+        let ts_handle = s.spawn(|| timing::read_timestamps(&cli.timestamps));
+        let video_res = Source::open_ppm(&cli.ppm);
+        let ts_res = ts_handle.join().unwrap();
+        (video_res, ts_res)
+    });
+    let (w, h, mut source) = video_res?;
+    let timestamps = ts_res?;
+    if source.frame_count() != timestamps.len() {
+        return Err(format!(
+            "frame count mismatch: video has {} frames, timestamps file has {}",
+            source.frame_count(),
+            timestamps.len()
+        )
+        .into());
     }
-    let w: usize = argv[1].parse()?;
-    let h: usize = argv[2].parse()?;
-    let fps: usize = argv[3].parse()?;
-    if !(1..=65535).contains(&w) || !(1..=65535).contains(&h) {
-        return Err("dimensions must fit in 1..65535".into());
-    }
-    if fps == 0 || fps > 50 || 100 % fps != 0 {
-        return Err("exact centisecond timing requires 1, 2, 4, 5, 10, 20, 25 or 50 fps".into());
-    }
-    let source = Source::open(&argv[4])?;
-    let src = source.clip();
-    if src.len() == 0 || src.len() % (w * h * 3) != 0 {
-        return Err("expected complete RGB24 frames".into());
-    }
-    let rate = if argv.len() == 8 {
-        argv[6].parse()?
-    } else {
-        1.0
-    };
-    if !(0.0..=12.0).contains(&rate) {
-        return Err("rate must be in 0..12".into());
-    }
-    let gif = encode(w, h, fps, src, rate)?;
+    let (kept, delays) = timing::plan_frames(&timestamps, cli.over_50fps)?;
+    source.select_frames(&kept);
+
+    let gif = encode(w, h, &delays, source.clip(), cli.rate)?;
     source.check_unchanged()?;
-    fs::write(argv.last().unwrap(), gif)?;
+    fs::write(&cli.output, gif)?;
     Ok(())
 }
 
@@ -423,15 +531,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn duplicate_is_lookahead_and_still_gets_a_timed_image() {
     let a = [90; 3];
     let b = [94; 3];
-    let mut pal = Palette::train(Source::Memory([a, b].concat()).clip(), &linear_table()).unwrap();
+    let mut pal =
+        Palette::train(Source::from_memory([a, b].concat(), 3).clip(), &linear_table()).unwrap();
     // Exercise temporal pricing with a controlled two-color palette.
     pal.exact = false;
     let change = color::distance(pal.cols[0], pal.cols[1]);
     let rate = 1.2 * change / (0.75 + 2. / (1. + change * 4.));
     let run = |frames: &[[u8; 3]]| {
         let mut gif = Gif::new(1, 1, &pal.rgb, 1);
-        let source = Source::Memory(frames.concat());
-        let error = encode_shot(&mut gif, (1, 1), 20, source.clip(), rate, &pal, true).unwrap();
+        let source = Source::from_memory(frames.concat(), 3);
+        let delays = vec![5; frames.len()];
+        let error = encode_shot(&mut gif, (1, 1), &delays, source.clip(), rate, &pal, true).unwrap();
         let data = gif.finish();
         let images = data
             .windows(6)
@@ -468,20 +578,39 @@ fn exact_motion_can_beat_the_unadjusted_hold_threshold() {
 fn input_file_matches_memory_and_must_not_change() {
     // Two noisy shots at different brightness, so both partitions compete.
     let (w, h) = (40, 30);
+    let stride = 3 * w * h;
     let mut state = 1u32;
-    let data: Vec<u8> = (0..3 * w * h * 12)
+    let data: Vec<u8> = (0..stride * 12)
         .map(|i| {
             state = state.wrapping_mul(1664525).wrapping_add(1013904223);
-            (state >> 25) as u8 + if i < 3 * w * h * 6 { 0 } else { 128 }
+            (state >> 25) as u8 + if i < stride * 6 { 0 } else { 128 }
         })
         .collect();
-    let path = env::temp_dir().join(format!("supergif-{}.rgb", std::process::id()));
-    fs::write(&path, &data).unwrap();
-    let source = Source::open(path.to_str().unwrap()).unwrap();
-    assert!(matches!(source, Source::File(..)));
-    let bytes = encode(w, h, 20, source.clip(), 1.).unwrap();
+    let delays = vec![5; 12];
+    let mut ppm = Vec::new();
+    let header = format!("P6\n{w} {h}\n255\n");
+    for frame in data.chunks_exact(stride) {
+        ppm.extend_from_slice(header.as_bytes());
+        ppm.extend_from_slice(frame);
+    }
+    let path = env::temp_dir().join(format!("supergif-{}.ppm", std::process::id()));
+    fs::write(&path, &ppm).unwrap();
+    let (pw, ph, source) = Source::open_ppm(path.to_str().unwrap()).unwrap();
+    assert_eq!((pw, ph), (w, h));
+    assert!(matches!(source, Source::File { .. }));
+    let bytes = encode(w, h, &delays, source.clip(), 1.).unwrap();
     source.check_unchanged().unwrap();
-    assert!(bytes == encode(w, h, 20, Source::Memory(data).clip(), 1.).unwrap());
+    assert!(
+        bytes
+            == encode(
+                w,
+                h,
+                &delays,
+                Source::from_memory(data, stride).clip(),
+                1.
+            )
+            .unwrap()
+    );
 
     let file = fs::File::options().write(true).open(&path).unwrap();
     let time = file.metadata().unwrap().modified().unwrap();
@@ -489,8 +618,8 @@ fn input_file_matches_memory_and_must_not_change() {
         .unwrap();
     assert!(source.check_unchanged().is_err());
     // A frame that is gone must neither panic nor become a shorter GIF.
-    file.set_len((3 * w * h * 9) as u64).unwrap();
-    assert!(encode(w, h, 20, source.clip(), 1.).is_err());
+    file.set_len((stride * 9) as u64).unwrap();
+    assert!(encode(w, h, &delays, source.clip(), 1.).is_err());
     fs::remove_file(path).unwrap();
 }
 
@@ -515,7 +644,8 @@ fn exact_palettes_match_the_general_path() {
             .map(|i| colors[if case % 2 == 0 { i } else { random(count) } % count])
             .collect();
         let mut src = Vec::new();
-        for _ in 0..1 + random(12) {
+        let n_frames = 1 + random(12);
+        for _ in 0..n_frames {
             // Zero updates make a duplicate. Others change single pixels, a
             // run, or everything, and can restore an earlier color.
             for _ in 0..random(4) {
@@ -527,7 +657,7 @@ fn exact_palettes_match_the_general_path() {
             }
             src.extend(frame.iter().flatten());
         }
-        let source = Source::Memory(src.clone());
+        let source = Source::from_memory(src.clone(), 3 * w * h);
         let mut pal = Palette::train(source.clip(), &linear_table()).unwrap();
         let mut distinct = Vec::new();
         for c in src.as_chunks::<3>().0 {
@@ -540,9 +670,11 @@ fn exact_palettes_match_the_general_path() {
             continue;
         }
         assert_eq!(pal.rgb, distinct);
+        let delays: Vec<usize> = (0..n_frames).map(|i| 2 + (i % 7)).collect();
         let run = |pal: &Palette, rate| {
             let mut gif = Gif::new(w, h, &pal.rgb, 1);
-            let error = encode_shot(&mut gif, (w, h), 20, source.clip(), rate, pal, true).unwrap();
+            let error =
+                encode_shot(&mut gif, (w, h), &delays, source.clip(), rate, pal, true).unwrap();
             assert_eq!(error, 0.);
             gif.finish()
         };
@@ -563,24 +695,119 @@ fn last_pixel_can_change_the_palette_strategy() {
             src.extend([0u8, 0, (x % 255) as u8]);
         }
     }
+    let delays = [5, 5];
     for last in [254u8, 255] {
         *src.last_mut().unwrap() = last;
-        let source = Source::Memory(src.clone());
+        let source = Source::from_memory(src.clone(), 3 * w);
         let pal = Palette::train(source.clip(), &linear_table()).unwrap();
         assert_eq!(pal.exact, last == 254);
         let mut gif = Gif::new(w, 1, &pal.rgb, 1);
         let rate = (pal.noise / 1.15).clamp(0.10, 1.85);
-        encode_shot(&mut gif, (w, 1), 20, source.clip(), rate, &pal, false).unwrap();
-        assert_eq!(encode(w, 1, 20, source.clip(), 1.).unwrap(), gif.finish());
+        encode_shot(&mut gif, (w, 1), &delays, source.clip(), rate, &pal, false).unwrap();
+        assert_eq!(
+            encode(w, 1, &delays, source.clip(), 1.).unwrap(),
+            gif.finish()
+        );
     }
 }
 
 #[test]
 fn unknown_color_after_training_is_an_input_error() {
-    let source = Source::Memory(vec![1, 2, 3]);
+    let source = Source::from_memory(vec![1, 2, 3], 3);
     let pal = Palette::train(source.clip(), &linear_table()).unwrap();
-    let changed = Source::Memory(vec![0, 0, 0]);
+    let changed = Source::from_memory(vec![0, 0, 0], 3);
     let mut gif = Gif::new(1, 1, &pal.rgb, 1);
-    let err = encode_exact(&mut gif, (1, 1), 20, changed.clip(), &pal).unwrap_err();
+    let err = encode_exact(&mut gif, (1, 1), &[5], changed.clip(), &pal).unwrap_err();
     assert_eq!(err.to_string(), "input changed while encoding");
+}
+
+#[test]
+fn variable_delays_and_long_delays_are_written_accurately() {
+    let frames = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
+    let source = Source::from_memory(frames.concat(), 3);
+    let delays = [3, 70000, 12];
+    let gif = encode(1, 1, &delays, source.clip(), 1.).unwrap();
+    let gces: Vec<u16> = gif
+        .windows(6)
+        .filter(|w| w[..4] == [0x21, 0xf9, 4, 5])
+        .map(|w| u16::from_le_bytes([w[4], w[5]]))
+        .collect();
+    assert_eq!(gces, vec![3, 65535, 4465, 12]);
+}
+
+#[test]
+fn cli_parsing_accepts_vfr_modes_and_rejects_fps() {
+    let args = |xs: &[&str]| xs.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        parse_cli(&args(&[
+            "supergif",
+            "--ppm",
+            "/dev/fd/3",
+            "--timestamps",
+            "/dev/fd/4",
+            "--over-50fps",
+            "slowdown",
+            "--rate",
+            "2.5",
+            "out.gif"
+        ]))
+        .unwrap(),
+        Cli {
+            ppm: "/dev/fd/3".into(),
+            timestamps: "/dev/fd/4".into(),
+            over_50fps: Over50Fps::Slowdown,
+            rate: 2.5,
+            output: "out.gif".into(),
+        }
+    );
+    assert_eq!(
+        parse_cli(&args(&["supergif", "in.ppm", "ts.txt", "out.gif"])).unwrap(),
+        Cli {
+            ppm: "in.ppm".into(),
+            timestamps: "ts.txt".into(),
+            over_50fps: Over50Fps::Clamp,
+            rate: 1.0,
+            output: "out.gif".into(),
+        }
+    );
+    assert_eq!(
+        parse_cli(&args(&[
+            "supergif",
+            "-",
+            "--timestamps",
+            "ts.txt",
+            "--over-50fps",
+            "keep",
+            "out.gif"
+        ]))
+        .unwrap(),
+        Cli {
+            ppm: "-".into(),
+            timestamps: "ts.txt".into(),
+            over_50fps: Over50Fps::Keep,
+            rate: 1.0,
+            output: "out.gif".into(),
+        }
+    );
+    for bad in [
+        &["supergif", "16", "12", "20", "in.rgb", "out.gif"][..],
+        &["supergif", "16", "12", "in.rgb", "ts.txt", "out.gif"][..],
+        &["supergif", "-fps", "20", "in.ppm", "ts.txt", "out.gif"][..],
+        &["supergif", "--fps", "20", "in.ppm", "ts.txt", "out.gif"][..],
+        &["supergif", "--ppm", "a.ppm", "out.gif"][..],
+        &["supergif", "--ppm", "-", "--timestamps", "-", "out.gif"][..],
+        &[
+            "supergif",
+            "--ppm",
+            "a.ppm",
+            "--timestamps",
+            "ts.txt",
+            "--over-50fps",
+            "bad",
+            "out.gif",
+        ][..],
+        &["supergif", "in.ppm", "ts.txt", "--rate", "13", "out.gif"][..],
+    ] {
+        assert!(parse_cli(&args(bad)).is_err(), "{bad:?}");
+    }
 }
