@@ -163,50 +163,117 @@ fn encode_shot(
     // Diffusion never reaches beyond the following scanline.
     let mut err = vec![[0.; 3]; w];
     let mut below = vec![[0.; 3]; w];
+    let mut up_dist = vec![0f32; w];
+    let mut down_dist = vec![0f32; w];
+    let mut row_h = vec![0f32; w + 1];
     let stride = 3 * w * h;
-    let mut last = Vec::new();
-    let mut frames = (0..src.len())
-        .step_by(stride)
-        .zip(delays.iter().copied())
-        .map(|(pos, delay)| -> io::Result<_> {
-            let mut frame = vec![0; stride];
-            src.read(pos, &mut frame)?;
-            if frame == last {
-                return Ok((None, delay));
+    // Direct-mapped RGB -> Oklab cache: skips 3x cbrtf for any recently seen
+    // color across scanlines and frames while remaining bit-exact.
+    let mut lab_cache = vec![(0u32, [0f32; 3]); 4096];
+    let n_frames = delays.len();
+    let mut cur_rgb = vec![0u8; stride];
+    let mut cur_lab = vec![[0f32; 3]; w * h];
+    let mut next_rgb = vec![0u8; stride];
+    let mut next_lab = vec![[0f32; 3]; w * h];
+    let mut prev_rgb = Vec::new();
+    let mut cur_dup = false;
+    let mut next_dup = false;
+
+    let convert_frame = |rgb_buf: &[u8],
+                         ref_rgb: &[u8],
+                         ref_lab: &[color::Lab],
+                         out_lab: &mut [color::Lab],
+                         cache: &mut [(u32, color::Lab)]| {
+        let mut run_rgb = [0u8; 3];
+        let mut run_lab = lab(&run_rgb, &lut);
+        let mut to_lab = |rgb: [u8; 3]| -> color::Lab {
+            if rgb == run_rgb {
+                return run_lab;
             }
-            last.clone_from(&frame);
-            let pixels: Vec<_> = frame
+            let tag = u32::from_le_bytes([rgb[0], rgb[1], rgb[2], 1]);
+            let slot = &mut cache[(tag.wrapping_mul(2654435761) >> 20) as usize];
+            let val = if slot.0 == tag {
+                slot.1
+            } else {
+                let v = lab(&rgb, &lut);
+                *slot = (tag, v);
+                v
+            };
+            run_rgb = rgb;
+            run_lab = val;
+            val
+        };
+        if ref_rgb.is_empty() {
+            for (&rgb, dst) in rgb_buf.as_chunks::<3>().0.iter().zip(out_lab) {
+                *dst = to_lab(rgb);
+            }
+        } else {
+            for (((&rgb, &old_rgb), &old_lab), dst) in rgb_buf
                 .as_chunks::<3>()
                 .0
                 .iter()
-                .map(|rgb| lab(rgb, &lut))
-                .collect();
-            Ok((Some((frame, pixels)), delay))
-        })
-        .peekable();
-    while let Some(current) = frames.next() {
-        let (data, delay) = current?;
-        if let Some((frame, pixels)) = data {
+                .zip(ref_rgb.as_chunks::<3>().0.iter())
+                .zip(ref_lab)
+                .zip(out_lab)
+            {
+                *dst = if rgb == old_rgb { old_lab } else { to_lab(rgb) };
+            }
+        }
+    };
+
+    if n_frames > 0 {
+        src.read(0, &mut cur_rgb)?;
+        convert_frame(&cur_rgb, &[], &[], &mut cur_lab, &mut lab_cache);
+    }
+    if n_frames > 1 {
+        src.read(stride, &mut next_rgb)?;
+        if next_rgb == cur_rgb {
+            next_dup = true;
+        } else {
+            convert_frame(&next_rgb, &cur_rgb, &cur_lab, &mut next_lab, &mut lab_cache);
+        }
+    }
+
+    for (t, &delay) in delays.iter().enumerate() {
+        if !cur_dup {
             // A duplicate still counts as the very next frame for temporal
             // pricing. Reuse these pixels for lookahead before emitting a hold.
-            let future = frames.peek().map(|next| match next {
-                Ok((Some((_, p)), _)) => p.as_slice(),
-                // The next iteration reports a read error.
-                Ok((None, _)) | Err(_) => pixels.as_slice(),
-            });
+            let future = if t + 1 < n_frames {
+                Some(if next_dup {
+                    cur_lab.as_slice()
+                } else {
+                    next_lab.as_slice()
+                })
+            } else {
+                None
+            };
+            let pixels = cur_lab.as_slice();
+            let frame = cur_rgb.as_slice();
             err.fill([0.; 3]);
+            up_dist.fill(0.);
             for y in 0..h {
                 below.fill([0.; 3]);
+                let row = &pixels[y * w..(y + 1) * w];
+                row_h[0] = 0.;
+                for x in 1..w {
+                    row_h[x] = color::distance(row[x - 1], row[x]);
+                }
+                row_h[w] = 0.;
+                if y + 1 < h {
+                    let next_row = &pixels[(y + 1) * w..(y + 2) * w];
+                    for x in 0..w {
+                        down_dist[x] = color::distance(row[x], next_row[x]);
+                    }
+                } else {
+                    down_dist.fill(0.);
+                }
                 let reverse = y % 2 == 1;
                 for k in 0..w {
                     let col = if reverse { w - 1 - k } else { k };
                     let i = y * w + col;
                     let p = pixels[i];
-                    let activity = 0.5
-                        * (color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
-                            + color::distance(p, pixels[if col + 1 == w { i } else { i + 1 }])
-                            + color::distance(p, pixels[if y == 0 { i } else { i - w }])
-                            + color::distance(p, pixels[if y + 1 == h { i } else { i + w }]));
+                    let activity =
+                        0.5 * (row_h[col] + row_h[col + 1] + up_dist[col] + down_dist[col]);
                     let strength = 0.98 * (1. - activity / 3.).max(0.);
                     // Keep the original diffusion on smooth patches. In the
                     // experiment, resume it above the undithered transition
@@ -220,74 +287,92 @@ fn encode_shot(
                     let x = std::array::from_fn(|j| p[j] + diffuse * err[col][j]);
 
                     let old = canvas[i];
-                    let change = color::distance(p, prev[i]);
+                    let same = prev[i] == p;
+                    let change = if same {
+                        0.
+                    } else {
+                        color::distance(p, prev[i])
+                    };
                     // The steeper temporal penalty limits flicker when the
                     // source barely moves but the diffused error changes.
                     let mut penalty = rate
                         * if textured {
-                            0.75 * mask + 5. / (1. + change * 10.)
+                            0.75 * mask + if same { 5. } else { 5. / (1. + change * 10.) }
                         } else {
-                            0.75 + 2. / (1. + change * 4.)
+                            if same {
+                                2.75
+                            } else {
+                                0.75 + 2. / (1. + change * 4.)
+                            }
                         };
                     if let Some(next) = future {
                         if old != 255 {
                             // A return to the displayed color would require paying
                             // twice. A persistent movement can amortize this update.
                             let shown = pal.cols[old as usize];
-                            let stay = color::distance(shown, next[i]);
-                            let follow = color::distance(p, next[i]);
+                            let np = next[i];
+                            let stay = color::distance(shown, np);
                             let scale = rate + 0.01;
-                            penalty *=
-                                1. + 0.70 * (scale / (scale + stay) - scale / (scale + follow));
+                            let follow_term = if np == p {
+                                1.
+                            } else {
+                                scale / (scale + color::distance(p, np))
+                            };
+                            penalty *= 1. + 0.70 * (scale / (scale + stay) - follow_term);
                         }
                     }
-                    // The nearest possible squared error is zero. If even that cannot
-                    // overcome the temporal penalty, the old index is the exact answer.
-                    let old_err = if old == 255 {
-                        f32::INFINITY
-                    } else {
-                        color::distance(x, pal.cols[old as usize])
-                    };
-                    let index = if old != 255
-                        && (prev[i] == p || old_err <= hold_bound(penalty, change))
-                    {
+                    let index = if old != 255 && same {
                         old
                     } else {
-                        let (idx, d) = if x == p {
-                            // Cache only unmodified queries. Full RGB tags distinguish
-                            // collisions and 255 is reserved, never an opaque result.
-                            let [r, g, b] = frame.as_chunks::<3>().0[i];
-                            let key = u32::from_le_bytes([r, g, b, 0]);
-                            let cell = &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
-                            if *cell >> 8 == key && *cell as u8 != 255 {
-                                let idx = *cell as u8;
-                                (idx, color::distance(p, pal.cols[idx as usize]))
-                            } else {
-                                let pair = lookup.nearest_bounded(x, old_err);
-                                *cell = (key << 8) | pair.0 as u32;
-                                pair
-                            }
+                        // The nearest possible squared error is zero. If even that cannot
+                        // overcome the temporal penalty, the old index is the exact answer.
+                        let old_err = if old == 255 {
+                            f32::INFINITY
                         } else {
-                            lookup.nearest_bounded(x, old_err)
+                            color::distance(x, pal.cols[old as usize])
                         };
-                        if old != 255 {
-                            // Holding has zero displayed motion. Repainting changes it
-                            // by the palette step. Compare both to source motion.
-                            let prior = pal.cols[old as usize];
-                            let ideal = std::array::from_fn(|k| prior[k] + p[k] - prev[i][k]);
-                            let extra = color::distance(ideal, pal.cols[idx as usize]) - change;
-                            penalty +=
-                                (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
-                        }
-                        if old != 255
-                            && (old_err <= d + penalty
-                                || (change < 0.3
-                                    && color::distance(p, pal.cols[old as usize])
-                                        <= color::distance(p, pal.cols[idx as usize]) + penalty))
-                        {
+                        if old != 255 && old_err <= hold_bound(penalty, change) {
                             old
                         } else {
-                            idx
+                            let (idx, d) = if x == p {
+                                // Cache only unmodified queries. Full RGB tags distinguish
+                                // collisions and 255 is reserved, never an opaque result.
+                                let [r, g, b] = frame.as_chunks::<3>().0[i];
+                                let key = u32::from_le_bytes([r, g, b, 0]);
+                                let cell =
+                                    &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
+                                if *cell >> 8 == key && *cell as u8 != 255 {
+                                    let idx = *cell as u8;
+                                    (idx, color::distance(p, pal.cols[idx as usize]))
+                                } else {
+                                    let pair = lookup.nearest_bounded(x, old_err);
+                                    *cell = (key << 8) | pair.0 as u32;
+                                    pair
+                                }
+                            } else {
+                                lookup.nearest_bounded(x, old_err)
+                            };
+                            if old != 255 {
+                                // Holding has zero displayed motion. Repainting changes it
+                                // by the palette step. Compare both to source motion.
+                                let prior = pal.cols[old as usize];
+                                let ideal = std::array::from_fn(|k| prior[k] + p[k] - prev[i][k]);
+                                let extra =
+                                    color::distance(ideal, pal.cols[idx as usize]) - change;
+                                penalty +=
+                                    (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
+                            }
+                            if old != 255
+                                && (old_err <= d + penalty
+                                    || (change < 0.3
+                                        && color::distance(p, pal.cols[old as usize])
+                                            <= color::distance(p, pal.cols[idx as usize])
+                                                + penalty))
+                            {
+                                old
+                            } else {
+                                idx
+                            }
                         }
                     };
                     indices[i] = if index == old { 255 } else { index };
@@ -313,8 +398,10 @@ fn encode_shot(
                     }
                 }
                 std::mem::swap(&mut err, &mut below);
+                std::mem::swap(&mut up_dist, &mut down_dist);
             }
-            prev = pixels;
+            std::mem::swap(&mut prev, &mut cur_lab);
+            std::mem::swap(&mut prev_rgb, &mut cur_rgb);
             out.frame(
                 &indices,
                 rdo::Model {
@@ -332,6 +419,32 @@ fn encode_shot(
         if score {
             for (&idx, &p) in canvas.iter().zip(&prev) {
                 error += color::distance(pal.cols[idx as usize], p) as f64;
+            }
+        }
+        if t + 1 < n_frames {
+            if !next_dup {
+                std::mem::swap(&mut cur_rgb, &mut next_rgb);
+                std::mem::swap(&mut cur_lab, &mut next_lab);
+                cur_dup = false;
+            } else {
+                cur_dup = true;
+            }
+            if t + 2 < n_frames {
+                if next_rgb.len() != stride {
+                    next_rgb.resize(stride, 0);
+                }
+                src.read((t + 2) * stride, &mut next_rgb)?;
+                let (ref_rgb, ref_lab) = if cur_dup {
+                    (prev_rgb.as_slice(), prev.as_slice())
+                } else {
+                    (cur_rgb.as_slice(), cur_lab.as_slice())
+                };
+                if next_rgb == ref_rgb {
+                    next_dup = true;
+                } else {
+                    next_dup = false;
+                    convert_frame(&next_rgb, ref_rgb, ref_lab, &mut next_lab, &mut lab_cache);
+                }
             }
         }
     }
