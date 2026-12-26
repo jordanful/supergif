@@ -6,8 +6,8 @@ mod sweep;
 mod timing;
 use clip::{Clip, Source};
 use color::{lab, linear_table, Colors, Palette};
-use gif::Gif;
-use std::{env, fs, io};
+use gif::{Gif, Pool};
+use std::{env, fs, io, sync::Arc};
 use timing::Over50Fps;
 
 const USAGE: &str = "\
@@ -84,10 +84,11 @@ fn encode(w: usize, h: usize, delays: &[usize], src: Clip, rate: f32) -> io::Res
     let reference = Palette::from_scan(src, &lut, colors)?;
     let rate = rate * (reference.noise / 1.15).clamp(0.10, 1.85);
     let competing = cuts.len() > 2 && !reference.exact;
-    let cpus = std::thread::available_parallelism().map_or(1, usize::from);
-    let workers = (cpus / if competing { 2 } else { 1 })
-        .saturating_sub(1)
-        .clamp(1, 8);
+    let cpus = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .clamp(1, 16);
+    let main_threads = if competing { 2 } else { 1 };
+    let pool = Arc::new(Pool::new(cpus.saturating_sub(main_threads), cpus));
     let try_partition = |bounds: &[usize]| -> io::Result<_> {
         // A GIF global table can be used by any image without a local
         // table, even when the first image itself needs a local table.
@@ -99,7 +100,7 @@ fn encode(w: usize, h: usize, delays: &[usize], src: Clip, rate: f32) -> io::Res
             local_table = Palette::train(src.slice(longest[0]..longest[1]), &lut)?;
             &local_table
         };
-        let mut gif = Gif::new(w, h, &global.rgb, workers);
+        let mut gif = Gif::with_pool(w, h, &global.rgb, Arc::clone(&pool));
         let mut error = 0.;
         for pair in bounds.windows(2) {
             let slice = src.slice(pair[0]..pair[1]);

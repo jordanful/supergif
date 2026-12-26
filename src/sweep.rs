@@ -81,35 +81,48 @@ struct Bucket {
     seen: [u32; WAYS],
     held: [u64; WAYS],
 }
-struct Trie {
+
+pub struct Scratch {
     buckets: Vec<Bucket>,
-    // A phrase that finds its bucket full goes to a later one. Before block
-    // spill[j], an open start may hold a phrase that went past bucket j. A search
-    // reads on only then, so buckets of old phrases do not slow it down.
     spill: Vec<u32>,
-    // The starts open in each block that are still open. Closing a start here
-    // removes it from every phrase, and a phrase that nobody holds is free.
     open: Vec<u64>,
 }
-impl Trie {
-    fn new(size: usize) -> Self {
+impl Scratch {
+    pub fn new() -> Self {
         Self {
-            buckets: vec![Bucket::default(); size],
-            spill: vec![0; size],
+            buckets: Vec::new(),
+            spill: Vec::new(),
             open: Vec::new(),
         }
+    }
+    fn reset(&mut self, size: usize) -> (usize, u32) {
+        self.buckets.clear();
+        self.buckets.resize(size, Bucket::default());
+        self.spill.clear();
+        self.spill.resize(size, 0);
+        self.open.clear();
+        (size - 1, 64 - size.ilog2())
     }
     // Return the starts in `set` that hold this phrase, and its number. Add it
     // to the others, except those in `full`. None means the table is too small.
     // The hash only picks a bucket. The key makes each match exact, because a
     // phrase cannot be freed while a longer one is held.
     #[inline(always)]
-    fn visit(&mut self, parent: u32, x: u8, hash: u64, set: u64, full: u64) -> Option<(u64, u32)> {
+    fn visit(
+        &mut self,
+        parent: u32,
+        x: u8,
+        hash: u64,
+        set: u64,
+        full: u64,
+        wrap: usize,
+        shift: u32,
+        block: usize,
+    ) -> Option<(u64, u32)> {
         debug_assert!(parent < 2 * RUN_PARENT);
         let key = 1 << 31 | parent << 8 | x as u32; // zero marks an unused slot
-        let block = self.open.len() - 1;
-        let wrap = self.buckets.len() - 1;
-        let home = (hash >> (64 - self.buckets.len().ilog2())) as usize;
+        let block_u32 = block as u32;
+        let home = (hash >> shift) as usize;
         for d in 0..PROBES {
             let j = (home + d) & wrap;
             let c = &mut self.buckets[j];
@@ -118,10 +131,14 @@ impl Trie {
                 hit |= ((k == key) as u32) << w;
             }
             if hit != 0 {
-                let w = hit.trailing_zeros() as usize % WAYS;
-                let held = c.held[w] & self.open[c.seen[w] as usize];
-                c.held[w] = held | set & !full;
-                c.seen[w] = block as u32;
+                let w = hit.trailing_zeros() as usize & (WAYS - 1);
+                let held = if c.seen[w] == block_u32 {
+                    c.held[w]
+                } else {
+                    c.held[w] & self.open[c.seen[w] as usize]
+                };
+                c.held[w] = held | (set & !full);
+                c.seen[w] = block_u32;
                 for back in 0..d {
                     self.spill[(home + back) & wrap] = (block + LONG_SPAN) as u32;
                 }
@@ -135,18 +152,27 @@ impl Trie {
         if add == 0 {
             return Some((0, 0));
         }
+        let spill_until = (block + LONG_SPAN) as u32;
         for d in 0..PROBES {
             let j = (home + d) & wrap;
             let c = &mut self.buckets[j];
             for w in 0..WAYS {
-                if c.held[w] & self.open[c.seen[w] as usize] == 0 {
+                if c.held[w] == 0 {
                     c.key[w] = key;
-                    c.seen[w] = block as u32;
+                    c.seen[w] = block_u32;
                     c.held[w] = add;
                     return Some((0, 0));
                 }
             }
-            self.spill[j] = (block + LONG_SPAN) as u32;
+            for w in 0..WAYS {
+                if c.seen[w] != block_u32 && (c.held[w] & self.open[c.seen[w] as usize]) == 0 {
+                    c.key[w] = key;
+                    c.seen[w] = block_u32;
+                    c.held[w] = add;
+                    return Some((0, 0));
+                }
+            }
+            self.spill[j] = spill_until;
         }
         None
     }
@@ -157,7 +183,13 @@ pub type Edge = (u16, u8);
 
 // The cheapest way to take each edge, or to reach the end of the image if that
 // comes first. The lowest mask wins ties.
+#[cfg(test)]
+#[allow(dead_code)]
 pub fn edges(variants: &[&[u8]]) -> Vec<Edge> {
+    edges_with(&mut Scratch::new(), variants)
+}
+
+pub fn edges_with(scratch: &mut Scratch, variants: &[&[u8]]) -> Vec<Edge> {
     let len = variants[0].len();
     let n = len.div_ceil(STEP);
     let mut edges = vec![(u16::MAX, 0); first(n)];
@@ -178,8 +210,11 @@ pub fn edges(variants: &[&[u8]]) -> Vec<Edge> {
                 skip[i] |= same >= reach(i).min(n - i);
             }
         }
+        if skip.iter().all(|&s| s) {
+            continue;
+        }
         // Repeating a sweep that ran out of space finds the same prices again.
-        while !sweep(size, pixels, &skip, mask as u8, &mut edges) {
+        while !sweep(scratch, size, pixels, &skip, mask as u8, &mut edges) {
             size *= 2;
         }
     }
@@ -204,15 +239,23 @@ fn tally(sets: &[u64], count: &mut [usize; 64]) {
 
 // Lower the edges to their prices with this mask. Return false if the open
 // starts hold too many phrases for the table.
-fn sweep(size: usize, pixels: &[u8], skip: &[bool], mask: u8, edges: &mut [Edge]) -> bool {
+fn sweep(
+    scratch: &mut Scratch,
+    size: usize,
+    pixels: &[u8],
+    skip: &[bool],
+    mask: u8,
+    edges: &mut [Edge],
+) -> bool {
     let len = pixels.len();
     let n = skip.len();
-    let mut trie = Trie::new(size);
+    let (wrap, shift) = scratch.reset(size);
     // ring[p]: the starts that begin a phrase at pixel p.
     let mut ring = [0u64; RING];
     // runs[s][x]: the longest run of color x that start s holds.
     let mut runs = [[RUN as u16; 256]; 64];
     let mut run_end = 0;
+    let mut max_q = 0usize;
     // The block where each start began, and the phrases it has begun since.
     let mut origin = [0; 64];
     let mut count = [0; 64];
@@ -234,7 +277,10 @@ fn sweep(size: usize, pixels: &[u8], skip: &[bool], mask: u8, edges: &mut [Edge]
             full &= !(1 << s);
             ring[base % RING] |= 1 << s;
         }
-        trie.open.push(live);
+        scratch.open.push(live);
+        if live == 0 {
+            continue;
+        }
         // Starts whose dictionary may freeze within this block count as they go.
         let near = members(live & !full)
             .filter(|&s| count[s] + STEP >= FULL)
@@ -265,7 +311,11 @@ fn sweep(size: usize, pixels: &[u8], skip: &[bool], mask: u8, edges: &mut [Edge]
                     for s in members(set) {
                         let held = &mut runs[s][x as usize];
                         if (*held as usize) < run {
-                            ring[(p + *held as usize) % RING] |= 1 << s;
+                            let target = p + *held as usize;
+                            ring[target % RING] |= 1 << s;
+                            if target > max_q {
+                                max_q = target;
+                            }
                             *held += (full >> s & 1 == 0) as u16;
                             set ^= 1 << s;
                         }
@@ -279,10 +329,18 @@ fn sweep(size: usize, pixels: &[u8], skip: &[bool], mask: u8, edges: &mut [Edge]
                 }
                 let y = pixels[q];
                 hash = mix(hash, y as u32);
-                let Some((held, slot)) = trie.visit(parent, y, hash, set, full) else {
+                let Some((held, slot)) =
+                    scratch.visit(parent, y, hash, set, full, wrap, shift, b)
+                else {
                     return false;
                 };
-                ring[q % RING] |= set & !held;
+                let missed = set & !held;
+                if missed != 0 {
+                    ring[q % RING] |= missed;
+                    if q > max_q {
+                        max_q = q;
+                    }
+                }
                 set = held;
                 if set == 0 {
                     break;
@@ -295,6 +353,7 @@ fn sweep(size: usize, pixels: &[u8], skip: &[bool], mask: u8, edges: &mut [Edge]
         tally(begun, &mut count);
         begun.fill(0);
 
+        let clear_end = (max_q + 1).min(end + RING - STEP);
         for s in members(live) {
             let i = origin[s];
             let crossed = b + 1 - i;
@@ -316,11 +375,11 @@ fn sweep(size: usize, pixels: &[u8], skip: &[bool], mask: u8, edges: &mut [Edge]
             }
             if !fits || crossed == reach(i) {
                 live &= !(1 << s);
-                for open in &mut trie.open[i..] {
+                for open in &mut scratch.open[i..] {
                     *open &= !(1 << s);
                 }
                 // Withdraw the one phrase this start may have begun ahead.
-                for p in end..end + RING - STEP {
+                for p in end..clear_end {
                     ring[p % RING] &= !(1 << s);
                 }
             }
