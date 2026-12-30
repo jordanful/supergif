@@ -1,14 +1,13 @@
-### What's new in 0.1.2
+### What's new in 0.1.3
 
-Supergif uses less memory on long clips and encodes low-color animations faster. The command line and default image settings are unchanged.
+Supergif encodes multi-shot and high-resolution clips roughly 2–4× faster while producing byte-identical GIFs. The command line, default settings and image output are unchanged.
 
-- The encoder reads regular RGB files a few frames at a time. The video CLI still needs temporary disk space for decoded frames, about 1.5 GB per minute at 854 × 480 and 20 fps. Piped RGB input stays in memory.
-- Shots with up to 255 colors use direct palette lookup. This helps lossless screen captures and graphics. Video compression can add enough colors to bypass this shortcut.
-- The encoder shares work across overlapping LZW searches while keeping the same reset choices.
+- Independent shots in a multi-shot clip now train palettes and encode in parallel over a shared worker pool, while the competing whole-clip alternative probes quantization error and aborts early as soon as it can no longer win.
+- RGB-to-Oklab conversion and four-neighbor activity run on a bounded background prefetch thread, reusing unchanged rows, horizontal runs and a small color cache.
+- Dithering and color lookup eliminate hash-table saturation fallbacks, skip unused temporal math on unchanged pixels, carry diffusion accumulators in registers, and skip unchanged static rows.
+- LZW pricing uses generation-tagged sized hash tables without per-reset zeroing, runs the four fixed dictionary limits concurrently alongside RDO refinement, and accelerates lockstep trie runs and resets.
 
-In one run on an Apple M4 Max, the Rust encoder took **19.47 seconds** across the 11 benchmark clips, down from **23.30 seconds** with 0.1.1. This excludes video decoding. All 11 GIFs matched the previous version byte for byte at the default rate.
-
-Keep raw input files unchanged during encoding. If the encoder detects a size or modification time change, it stops before writing the GIF.
+In paired alternating runs on an Apple M4 Max across seven 100-frame (and 40-frame 1080p) RGB test clips at `--rate 1`, total Rust encoder wall time fell from **8.91 s to 3.76 s (2.37× faster)** and CPU time fell from **40.70 s to 23.69 s**, with byte-identical GIFs on every clip. On 30-second looped clips, wall time dropped **2.59×** on `wiki` (6.83 s → 2.64 s, 83.7 MB peak RSS) and **4.33×** on `edit` (7.13 s → 1.65 s, 197.8 MB peak RSS).
 
 ### Homebrew
 
@@ -19,7 +18,7 @@ supergif --fps 20 --width 640 input.mp4 output.gif
 
 ### Manual installation
 
-Each archive includes the Rust GIF89a encoder and the video CLI.
+Each archive includes the Rust GIF89a encoder, the video CLI and the MIT license.
 
 | Machine | Archive suffix |
 | --- | --- |
@@ -37,4 +36,4 @@ Install Python 3.11+ and FFmpeg (including ffprobe) for video input. Extract the
 
 Keep both executables together. The macOS builds are not notarized. Use `SHA256SUMS` to verify downloads.
 
-[Compare example GIFs](https://jordanful.github.io/supergif/) · [Encoder guide](https://github.com/jordanful/supergif/blob/v0.1.2/GUIDE.md)
+[Compare example GIFs](https://jordanful.github.io/supergif/) · [Encoder guide](https://github.com/jordanful/supergif/blob/v0.1.3/GUIDE.md)
