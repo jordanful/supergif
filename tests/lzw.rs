@@ -353,5 +353,19 @@ mod wire {
                 "case {case}"
             );
         }
+        // Reusing one Scratch across a large sweep followed by tiny sweeps must
+        // never expose stale block timestamps from the larger sweep.
+        let mut scratch = crate::sweep::Scratch::new();
+        let big: Vec<u8> = (0..300_000)
+            .map(|i| ((i * 37 + i / 13) % 64) as u8)
+            .collect();
+        let small: Vec<u8> = (0..7_000).map(|i| ((i * 19 + i / 7) % 32) as u8).collect();
+        let tiny: Vec<u8> = (0..500).map(|i| (i % 17) as u8).collect();
+        for slice in [&big[..], &small[..], &tiny[..], &big[..], &tiny[..]] {
+            assert_eq!(
+                crate::sweep::edges_with(&mut scratch, &[slice]),
+                separate_parses(&[slice])
+            );
+        }
     }
 }

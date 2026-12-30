@@ -5,8 +5,14 @@ mod rdo;
 mod sweep;
 use clip::{Clip, Source};
 use color::{lab, linear_table, Colors, Palette};
-use gif::Gif;
-use std::{env, fs, io};
+use gif::{Gif, Pool, PricePool};
+use std::{
+    env, fs, io,
+    sync::{
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+};
 
 // Repainting can reduce the temporal penalty. Its motion residual is
 // nonnegative, so the discount cannot exceed either of these two bounds.
@@ -77,56 +83,359 @@ fn encode(w: usize, h: usize, fps: usize, src: Clip, rate: f32) -> io::Result<Ve
     let rate = rate * (reference.noise / 1.15).clamp(0.10, 1.85);
     let competing = cuts.len() > 2 && !reference.exact;
     let cpus = std::thread::available_parallelism().map_or(1, usize::from);
-    let workers = (cpus / if competing { 2 } else { 1 })
-        .saturating_sub(1)
-        .clamp(1, 8);
-    let try_partition = |bounds: &[usize]| -> io::Result<_> {
-        // A GIF global table can be used by any image without a local
-        // table, even when the first image itself needs a local table.
-        let longest = bounds.windows(2).rev().max_by_key(|p| p[1] - p[0]).unwrap();
-        let local_table;
-        let global = if bounds.len() == 2 {
-            &reference
-        } else {
-            local_table = Palette::train(src.slice(longest[0]..longest[1]), &lut)?;
-            &local_table
-        };
-        let mut gif = Gif::new(w, h, &global.rgb, workers);
-        let mut error = 0.;
-        for pair in bounds.windows(2) {
-            let slice = src.slice(pair[0]..pair[1]);
-            let local;
-            let pal = if pair == longest {
-                gif.use_global();
-                global
-            } else {
-                local = Palette::train(slice, &lut)?;
-                gif.set_local(&local.rgb);
-                &local
-            };
-            error += encode_shot(&mut gif, (w, h), fps, slice, rate, pal, competing)?;
-        }
-        let bytes = gif.finish();
-        let cost = error + bytes.len() as f64 * 8. * (0.11 * rate) as f64;
-        Ok((bytes, cost))
-    };
-    let full = || try_partition(&[0, src.len()]);
+    let max_workers = if w * h > 1_000_000 { 8 } else { 10 };
     if !competing {
-        return Ok(full()?.0);
+        let workers = cpus.saturating_sub(1).clamp(1, max_workers);
+        let mut gif = Gif::new(w, h, &reference.rgb, workers);
+        encode_shot(&mut gif, (w, h), fps, src, rate, &reference, false)?;
+        return Ok(gif.finish());
     }
-    // No canvas or dictionary is shared by the two complete alternatives.
-    std::thread::scope(|scope| {
-        let handle = scope.spawn(full);
-        let local = try_partition(&cuts);
-        let global = handle.join().unwrap();
-        let (local, global) = (local?, global?);
-        Ok(if local.1 < global.1 {
-            local.0
-        } else {
-            global.0
-        })
-    })
+    let total_cost = |error: f64, bytes: usize| error + bytes as f64 * 8. * (0.11 * rate) as f64;
+    let shot_ranges: Vec<(usize, usize)> = cuts.windows(2).map(|p| (p[0], p[1])).collect();
+    // Preserve the exact longest-shot tie-breaking (earliest shot of max length).
+    let longest_idx = shot_ranges
+        .iter()
+        .enumerate()
+        .rev()
+        .max_by_key(|(_, (a, b))| b - a)
+        .unwrap()
+        .0;
+    let shared_budget = AtomicU64::new(f64::INFINITY.to_bits());
+    let pricer = (w * h >= 16384 && cpus >= 4).then(|| PricePool::new((cpus / 2).clamp(2, 4)));
+    let pricer_ref = pricer.as_ref();
+    // Encode the multi-shot partition in parallel across independent shots,
+    // while concurrently probing the whole-clip quantization error so losing
+    // global encodes abort without running LZW compression.
+    let (local_bytes, local_budget, whole_error) =
+        std::thread::scope(|scope| -> io::Result<(Vec<u8>, f64, Option<f64>)> {
+            let probe = scope.spawn(|| -> io::Result<Option<f64>> {
+                let mut gif = Gif::probe(w, pricer_ref);
+                let err = encode_shot_checked(
+                    &mut gif,
+                    (w, h),
+                    fps,
+                    src,
+                    rate,
+                    &reference,
+                    true,
+                    Some(&|err, _| f64::from_bits(shared_budget.load(Ordering::Relaxed)) < err),
+                );
+                let _ = gif.finish_fragment();
+                err
+            });
+            // Train shot palettes concurrently.
+            let n_shots = shot_ranges.len();
+            let next_pal = AtomicUsize::new(0);
+            let palettes: Mutex<Vec<Option<Palette>>> =
+                Mutex::new((0..n_shots).map(|_| None).collect());
+            let pal_threads = n_shots.min(cpus.clamp(1, 8));
+            let pal_res: io::Result<()> = std::thread::scope(|ps| {
+                let handles: Vec<_> = (0..pal_threads)
+                    .map(|_| {
+                        ps.spawn(|| -> io::Result<()> {
+                            loop {
+                                let i = next_pal.fetch_add(1, Ordering::Relaxed);
+                                if i >= n_shots {
+                                    return Ok(());
+                                }
+                                let (a, b) = shot_ranges[i];
+                                let pal = Palette::train(src.slice(a..b), &lut)?;
+                                palettes.lock().unwrap()[i] = Some(pal);
+                            }
+                        })
+                    })
+                    .collect();
+                for h in handles {
+                    h.join().unwrap()?;
+                }
+                Ok(())
+            });
+            if let Err(e) = pal_res {
+                shared_budget.store(0f64.to_bits(), Ordering::Relaxed);
+                let _ = probe.join();
+                return Err(e);
+            }
+            let palettes: Vec<Palette> = palettes
+                .into_inner()
+                .unwrap()
+                .into_iter()
+                .map(Option::unwrap)
+                .collect();
+
+            let (depth, mut out_bytes) = gif::header(w, h, &palettes[longest_idx].rgb);
+            let workers = cpus.saturating_sub(2).clamp(1, max_workers);
+            let pool = Pool::new(workers);
+            let next_shot = AtomicUsize::new(0);
+            type Fragment = (Vec<u8>, f64);
+            let fragments: Mutex<Vec<Option<Fragment>>> =
+                Mutex::new((0..n_shots).map(|_| None).collect());
+            // Cap concurrent shot states by frame footprint to keep peak RSS bounded.
+            let per_shot = 64 * w * h + 2_000_000;
+            let max_conc = (64_000_000 / per_shot).clamp(2, 4);
+            let shot_threads = n_shots.min(max_conc).min((cpus / 2).max(1));
+            let frag_pending = if w * h > 500_000 { 2 } else { 4 };
+            let shot_res: io::Result<()> = std::thread::scope(|ss| {
+                let handles: Vec<_> = (0..shot_threads)
+                    .map(|_| {
+                        let pool = &pool;
+                        let palettes = &palettes;
+                        let shot_ranges = &shot_ranges;
+                        let next_shot = &next_shot;
+                        let fragments = &fragments;
+                        ss.spawn(move || -> io::Result<()> {
+                            loop {
+                                let i = next_shot.fetch_add(1, Ordering::Relaxed);
+                                if i >= n_shots {
+                                    return Ok(());
+                                }
+                                let (a, b) = shot_ranges[i];
+                                let mut frag = pool.fragment(w, depth, frag_pending, pricer_ref);
+                                if i != longest_idx {
+                                    frag.set_local(&palettes[i].rgb);
+                                }
+                                let err = encode_shot_checked(
+                                    &mut frag,
+                                    (w, h),
+                                    fps,
+                                    src.slice(a..b),
+                                    rate,
+                                    &palettes[i],
+                                    true,
+                                    None,
+                                );
+                                let bytes = frag.finish_fragment();
+                                let err = err?.unwrap();
+                                fragments.lock().unwrap()[i] = Some((bytes, err));
+                            }
+                        })
+                    })
+                    .collect();
+                for h in handles {
+                    h.join().unwrap()?;
+                }
+                Ok(())
+            });
+            pool.finish();
+            if let Err(e) = shot_res {
+                shared_budget.store(0f64.to_bits(), Ordering::Relaxed);
+                let _ = probe.join();
+                return Err(e);
+            }
+            let mut local_error = 0.;
+            for item in fragments.into_inner().unwrap() {
+                let (frag_bytes, shot_err) = item.unwrap();
+                out_bytes.extend_from_slice(&frag_bytes);
+                local_error += shot_err;
+            }
+            out_bytes.push(0x3b);
+            let local_budget = total_cost(local_error, out_bytes.len());
+            shared_budget.store(local_budget.to_bits(), Ordering::Relaxed);
+            let whole_error = probe.join().unwrap()?;
+            Ok((out_bytes, local_budget, whole_error))
+        })?;
+    if let Some(p) = pricer {
+        p.finish();
+    }
+    let Some(whole_error) = whole_error else {
+        return Ok(local_bytes);
+    };
+    if local_budget < whole_error {
+        return Ok(local_bytes);
+    }
+    // The whole-clip quantization error did not exceed the local total cost;
+    // compress it with an exact byte-budget early exit.
+    let workers = cpus.saturating_sub(1).clamp(1, max_workers);
+    let mut gif = Gif::new(w, h, &reference.rgb, workers);
+    let aborted = encode_shot_checked(
+        &mut gif,
+        (w, h),
+        fps,
+        src,
+        rate,
+        &reference,
+        false,
+        Some(&|_, bytes| local_budget < total_cost(whole_error, bytes)),
+    )?
+    .is_none();
+    let global_bytes = gif.finish();
+    if aborted || local_budget < total_cost(whole_error, global_bytes.len()) {
+        Ok(local_bytes)
+    } else {
+        Ok(global_bytes)
+    }
 }
+
+struct Prepared {
+    frame: Arc<Vec<u8>>,
+    pixels: Arc<Vec<color::Lab>>,
+    activity: Arc<Vec<f32>>,
+    row_static: Vec<bool>,
+}
+
+// Convert RGB24 frames to Oklab and precompute four-neighbor activity.
+// Identical pixels across adjacent frames or horizontal runs reuse prior
+// conversions; Arc sharing avoids retaining duplicate previous-frame buffers.
+struct FramePrep<'a> {
+    src: Clip<'a>,
+    lut: [f32; 256],
+    w: usize,
+    h: usize,
+    pos: usize,
+    last_rgb: Option<Arc<Vec<u8>>>,
+    last_lab: Option<Arc<Vec<color::Lab>>>,
+    last_act: Option<Arc<Vec<f32>>>,
+    row_same: Vec<bool>,
+    cache: Box<[(u32, color::Lab); 4096]>,
+}
+
+impl<'a> FramePrep<'a> {
+    fn new(src: Clip<'a>, w: usize, h: usize) -> Self {
+        Self {
+            src,
+            lut: linear_table(),
+            w,
+            h,
+            pos: 0,
+            last_rgb: None,
+            last_lab: None,
+            last_act: None,
+            row_same: vec![false; h],
+            cache: Box::new([(0, [0.; 3]); 4096]),
+        }
+    }
+
+    fn next_frame(&mut self) -> Option<io::Result<Option<Prepared>>> {
+        let stride = 3 * self.w * self.h;
+        if self.pos >= self.src.len() {
+            return None;
+        }
+        let pos = self.pos;
+        self.pos += stride;
+        let mut frame = vec![0u8; stride];
+        if let Err(e) = self.src.read(pos, &mut frame) {
+            return Some(Err(e));
+        }
+        if let Some(prev_rgb) = &self.last_rgb {
+            if frame == **prev_rgb {
+                return Some(Ok(None));
+            }
+        }
+        let (w, h) = (self.w, self.h);
+        let n = w * h;
+        let mut pixels = vec![[0f32; 3]; n];
+        let prev_rgb = self.last_rgb.as_deref().map(Vec::as_slice);
+        let prev_lab = self.last_lab.as_deref().map(Vec::as_slice);
+        let prev_act = self.last_act.as_deref().map(Vec::as_slice);
+        let row_bytes = 3 * w;
+        for y in 0..h {
+            let byte_off = y * row_bytes;
+            let row_rgb = &frame[byte_off..byte_off + row_bytes];
+            let dst = &mut pixels[y * w..(y + 1) * w];
+            if let (Some(pr), Some(pl)) = (prev_rgb, prev_lab) {
+                if row_rgb == &pr[byte_off..byte_off + row_bytes] {
+                    self.row_same[y] = true;
+                    dst.copy_from_slice(&pl[y * w..(y + 1) * w]);
+                    continue;
+                }
+            }
+            self.row_same[y] = false;
+            let prev_row_rgb = prev_rgb.map(|pr| &pr[byte_off..byte_off + row_bytes]);
+            let prev_row_lab = prev_lab.map(|pl| &pl[y * w..(y + 1) * w]);
+            let chunks = row_rgb.as_chunks::<3>().0;
+            let prev_chunks = prev_row_rgb.map(|r| r.as_chunks::<3>().0);
+            let mut run_rgb = [0u8; 3];
+            let mut run_lab = [0f32; 3];
+            let mut has_run = false;
+            for x in 0..w {
+                let rgb = chunks[x];
+                if let (Some(pc), Some(pl)) = (prev_chunks, prev_row_lab) {
+                    if rgb == pc[x] {
+                        let p = pl[x];
+                        dst[x] = p;
+                        run_rgb = rgb;
+                        run_lab = p;
+                        has_run = true;
+                        continue;
+                    }
+                }
+                if has_run && rgb == run_rgb {
+                    dst[x] = run_lab;
+                } else {
+                    let key = u32::from_le_bytes([rgb[0], rgb[1], rgb[2], 1]);
+                    let slot = (key.wrapping_mul(2654435761) >> 20) as usize;
+                    let entry = &mut self.cache[slot];
+                    let p = if entry.0 == key {
+                        entry.1
+                    } else {
+                        let p = lab(&rgb, &self.lut);
+                        *entry = (key, p);
+                        p
+                    };
+                    dst[x] = p;
+                    run_rgb = rgb;
+                    run_lab = p;
+                    has_run = true;
+                }
+            }
+        }
+        // Compute exact 4-neighbor activity, reusing unchanged rows and
+        // horizontal/vertical edge symmetry while preserving addition order.
+        let mut activity = vec![0f32; n];
+        let mut row_static = vec![false; h];
+        for y in 0..h {
+            let row = y * w;
+            if let Some(pa) = prev_act {
+                if self.row_same[y]
+                    && (y == 0 || self.row_same[y - 1])
+                    && (y + 1 == h || self.row_same[y + 1])
+                {
+                    row_static[y] = true;
+                    activity[row..row + w].copy_from_slice(&pa[row..row + w]);
+                    continue;
+                }
+            }
+            let cur = &pixels[row..row + w];
+            let up = if y > 0 { &pixels[row - w..row] } else { cur };
+            let down = if y + 1 < h {
+                &pixels[row + w..row + 2 * w]
+            } else {
+                cur
+            };
+            let act_row = &mut activity[row..row + w];
+            let mut d_left = 0f32;
+            for x in 0..w {
+                let p = cur[x];
+                let d_right = if x + 1 < w {
+                    color::distance(p, cur[x + 1])
+                } else {
+                    0.
+                };
+                let d_up = if y > 0 { color::distance(p, up[x]) } else { 0. };
+                let d_down = if y + 1 < h {
+                    color::distance(p, down[x])
+                } else {
+                    0.
+                };
+                act_row[x] = 0.5 * (d_left + d_right + d_up + d_down);
+                d_left = d_right;
+            }
+        }
+        let frame = Arc::new(frame);
+        let pixels = Arc::new(pixels);
+        let activity = Arc::new(activity);
+        self.last_rgb = Some(Arc::clone(&frame));
+        self.last_lab = Some(Arc::clone(&pixels));
+        self.last_act = Some(Arc::clone(&activity));
+        Some(Ok(Some(Prepared {
+            frame,
+            pixels,
+            activity,
+            row_static,
+        })))
+    }
+}
+
+type Abort<'a> = Option<&'a (dyn Fn(f64, usize) -> bool + Sync)>;
 
 fn encode_shot(
     out: &mut Gif,
@@ -137,176 +446,376 @@ fn encode_shot(
     pal: &Palette,
     score: bool,
 ) -> io::Result<f64> {
+    Ok(encode_shot_checked(out, (w, h), fps, src, rate, pal, score, None)?.unwrap())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_shot_checked(
+    out: &mut Gif,
+    (w, h): (usize, usize),
+    fps: usize,
+    src: Clip,
+    rate: f32,
+    pal: &Palette,
+    score: bool,
+    abort: Abort<'_>,
+) -> io::Result<Option<f64>> {
     if pal.exact {
         encode_exact(out, (w, h), fps, src, pal)?;
-        return Ok(0.);
+        return Ok(Some(0.));
     }
-    let lut = linear_table();
+    let stride = 3 * w * h;
+    let use_prefetch = src.len() > 2 * stride && w * h >= 4096;
+    if !use_prefetch {
+        let mut prep = FramePrep::new(src, w, h);
+        let iter = std::iter::from_fn(|| prep.next_frame());
+        return encode_shot_stream(
+            out,
+            (w, h),
+            fps,
+            src.len() / 3,
+            rate,
+            pal,
+            score,
+            abort,
+            iter,
+        );
+    }
+    std::thread::scope(|scope| {
+        // Rendezvous channel overlaps preparing frame t+2 with dithering frame t
+        // while keeping one fewer full prepared frame buffered in memory.
+        let (tx, rx) = std::sync::mpsc::sync_channel(0);
+        let handle = scope.spawn(move || {
+            let mut prep = FramePrep::new(src, w, h);
+            while let Some(item) = prep.next_frame() {
+                if tx.send(item).is_err() {
+                    break;
+                }
+            }
+        });
+        let result = encode_shot_stream(
+            out,
+            (w, h),
+            fps,
+            src.len() / 3,
+            rate,
+            pal,
+            score,
+            abort,
+            rx.into_iter(),
+        );
+        // Drop the receiver before joining so the prefetch thread exits immediately on abort.
+        handle.join().unwrap();
+        result
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn dither_row<const REVERSE: bool>(
+    textured: bool,
+    rate: f32,
+    scale: f32,
+    cols: &[color::Lab],
+    pixels: &[color::Lab],
+    act: &[f32],
+    prev: &[color::Lab],
+    future: Option<&[color::Lab]>,
+    rgb_chunks: &[[u8; 3]],
+    canvas: &[u8],
+    indices: &mut [u8],
+    targets: &mut [rdo::Target],
+    err: &[color::Lab],
+    below: &mut [color::Lab],
+    lookup: &mut color::Lookup<'_>,
+    nearest: &mut [u32],
+) -> bool {
+    let w = pixels.len();
+    assert!(
+        act.len() == w
+            && prev.len() == w
+            && rgb_chunks.len() == w
+            && canvas.len() == w
+            && indices.len() == w
+            && targets.len() == w
+            && err.len() == w
+            && below.len() == w
+    );
+    if let Some(next) = future {
+        assert!(next.len() == w);
+    }
+    let mut all_held_same = true;
+    // Keep horizontal carry (7/16) and the two sliding `below` accumulators
+    // in registers to avoid store-to-load forwarding stalls on `err` and
+    // redundant read-modify-writes on `below`.
+    let mut carry = [0f32; 3];
+    let mut b_prev = [0f32; 3];
+    let mut b_cur = [0f32; 3];
+    for k in 0..w {
+        let col = if REVERSE { w - 1 - k } else { k };
+        let p = pixels[col];
+        let activity = act[col];
+        let strength = 0.98 * (1. - activity / 3.).max(0.);
+        let (diffuse, mask) = if textured {
+            let texture = (activity - 4.).max(0.) / (activity + 12.);
+            (strength + 0.78 * texture, 0.53 + 1.52 * texture)
+        } else {
+            (strength, 1.)
+        };
+        let er = err[col];
+        let ec0 = er[0] + carry[0];
+        let ec1 = er[1] + carry[1];
+        let ec2 = er[2] + carry[2];
+        let x = [
+            p[0] + diffuse * ec0,
+            p[1] + diffuse * ec1,
+            p[2] + diffuse * ec2,
+        ];
+
+        let old = canvas[col];
+        let index = if old != 255 && prev[col] == p {
+            indices[col] = 255;
+            targets[col] = rdo::Target {
+                x,
+                penalty: 0.,
+                bit_weight: mask * (1. - 0.90 * strength),
+            };
+            old
+        } else {
+            all_held_same = false;
+            let change = color::distance(p, prev[col]);
+            let mut penalty = rate
+                * if textured {
+                    0.75 * mask + 5. / (1. + change * 10.)
+                } else {
+                    0.75 + 2. / (1. + change * 4.)
+                };
+            if let Some(next) = future {
+                if old != 255 {
+                    let shown = cols[old as usize];
+                    let stay = color::distance(shown, next[col]);
+                    let follow = color::distance(p, next[col]);
+                    penalty *= 1. + 0.70 * (scale / (scale + stay) - scale / (scale + follow));
+                }
+            }
+            let old_err = if old == 255 {
+                f32::INFINITY
+            } else {
+                color::distance(x, cols[old as usize])
+            };
+            let index = if old != 255 && old_err <= hold_bound(penalty, change) {
+                old
+            } else {
+                let (idx, d) = if x == p {
+                    let [r, g, b] = rgb_chunks[col];
+                    let key = u32::from_le_bytes([r, g, b, 0]);
+                    let cell = &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
+                    if *cell >> 8 == key && *cell as u8 != 255 {
+                        let idx = *cell as u8;
+                        (idx, color::distance(p, cols[idx as usize]))
+                    } else {
+                        let pair = lookup.nearest_bounded(x, old_err);
+                        *cell = (key << 8) | pair.0 as u32;
+                        pair
+                    }
+                } else {
+                    lookup.nearest_bounded(x, old_err)
+                };
+                if old != 255 {
+                    let prior = cols[old as usize];
+                    let ideal = [
+                        prior[0] + p[0] - prev[col][0],
+                        prior[1] + p[1] - prev[col][1],
+                        prior[2] + p[2] - prev[col][2],
+                    ];
+                    let extra = color::distance(ideal, cols[idx as usize]) - change;
+                    penalty += (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
+                }
+                if old != 255
+                    && (old_err <= d + penalty
+                        || (change < 0.3
+                            && color::distance(p, cols[old as usize])
+                                <= color::distance(p, cols[idx as usize]) + penalty))
+                {
+                    old
+                } else {
+                    idx
+                }
+            };
+            indices[col] = if index == old { 255 } else { index };
+            targets[col] = rdo::Target {
+                x,
+                penalty,
+                bit_weight: mask * (1. - 0.90 * strength),
+            };
+            index
+        };
+
+        if diffuse > 0. {
+            let c = cols[index as usize];
+            if x != c {
+                let e0 = (x[0] - c[0]).clamp(-3., 3.) * (1. / 16.);
+                let e1 = (x[1] - c[1]).clamp(-3., 3.) * (1. / 16.);
+                let e2 = (x[2] - c[2]).clamp(-3., 3.) * (1. / 16.);
+                if k > 0 {
+                    let back = if REVERSE { col + 1 } else { col - 1 };
+                    below[back] = [
+                        b_prev[0] + 3. * e0,
+                        b_prev[1] + 3. * e1,
+                        b_prev[2] + 3. * e2,
+                    ];
+                }
+                b_prev = [b_cur[0] + 5. * e0, b_cur[1] + 5. * e1, b_cur[2] + 5. * e2];
+                b_cur = [e0, e1, e2];
+                carry = [7. * e0, 7. * e1, 7. * e2];
+                continue;
+            }
+        }
+        if k > 0 {
+            let back = if REVERSE { col + 1 } else { col - 1 };
+            below[back] = b_prev;
+        }
+        b_prev = b_cur;
+        b_cur = [0.; 3];
+        carry = [0.; 3];
+    }
+    if w > 0 {
+        let last = if REVERSE { 0 } else { w - 1 };
+        below[last] = b_prev;
+    }
+    all_held_same
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_shot_stream(
+    out: &mut Gif,
+    (w, h): (usize, usize),
+    fps: usize,
+    total_pixels: usize,
+    rate: f32,
+    pal: &Palette,
+    score: bool,
+    abort: Abort<'_>,
+    stream: impl Iterator<Item = io::Result<Option<Prepared>>>,
+) -> io::Result<Option<f64>> {
     let mut error = 0.;
     let textured = cfg!(feature = "experimental-texture") && pal.textured;
-    let mut lookup = color::Lookup::new(pal, src.len() / 3);
+    let mut lookup = color::Lookup::new(pal, total_pixels);
     let mut nearest = vec![u32::MAX; 65536];
     let mut canvas = vec![255; w * h];
     let mut targets = vec![rdo::Target::default(); w * h];
     let mut indices = vec![0; w * h];
-    let mut prev = vec![[0.; 3]; w * h];
+    let mut prev = Arc::new(vec![[0.; 3]; w * h]);
     // Diffusion never reaches beyond the following scanline.
     let mut err = vec![[0.; 3]; w];
     let mut below = vec![[0.; 3]; w];
-    let stride = 3 * w * h;
-    let mut last = Vec::new();
-    let mut frames = (0..src.len())
-        .step_by(stride)
-        .map(|pos| -> io::Result<_> {
-            let mut frame = vec![0; stride];
-            src.read(pos, &mut frame)?;
-            if frame == last {
-                return Ok(None);
-            }
-            last.clone_from(&frame);
-            let pixels: Vec<_> = frame
-                .as_chunks::<3>()
-                .0
-                .iter()
-                .map(|rgb| lab(rgb, &lut))
-                .collect();
-            Ok(Some((frame, pixels)))
-        })
-        .peekable();
+    // Lazily allocate per-row error cache only on clips with static rows and
+    // bounded frame dimensions so high-resolution clips stay lean in memory.
+    let mut saved_err: Vec<[f32; 3]> = Vec::new();
+    let mut row_valid = vec![false; h];
+    let mut frames = stream.peekable();
+    let cols = &pal.cols;
+    let scale = rate + 0.01;
     while let Some(current) = frames.next() {
-        if let Some((frame, pixels)) = current? {
+        if let Some(Prepared {
+            frame,
+            pixels,
+            activity: act,
+            row_static,
+        }) = current?
+        {
             // A duplicate still counts as the very next frame for temporal
             // pricing. Reuse these pixels for lookahead before emitting a hold.
             let future = frames.peek().map(|next| match next {
-                Ok(Some((_, p))) => p.as_slice(),
+                Ok(Some(p)) => p.pixels.as_slice(),
                 // The next iteration reports a read error.
                 Ok(None) | Err(_) => pixels.as_slice(),
             });
+            let rgb_chunks = frame.as_chunks::<3>().0;
+            let track_static = if !saved_err.is_empty() {
+                true
+            } else if w * h <= 500_000 && row_static.iter().filter(|&&s| s).count() * 4 >= h {
+                saved_err.resize((h + 1) * w, [0.; 3]);
+                true
+            } else {
+                false
+            };
             err.fill([0.; 3]);
+            let mut err_synced = false;
             for y in 0..h {
-                below.fill([0.; 3]);
-                let reverse = y % 2 == 1;
-                for k in 0..w {
-                    let col = if reverse { w - 1 - k } else { k };
-                    let i = y * w + col;
-                    let p = pixels[i];
-                    let activity = 0.5
-                        * (color::distance(p, pixels[if col == 0 { i } else { i - 1 }])
-                            + color::distance(p, pixels[if col + 1 == w { i } else { i + 1 }])
-                            + color::distance(p, pixels[if y == 0 { i } else { i - w }])
-                            + color::distance(p, pixels[if y + 1 == h { i } else { i + w }]));
-                    let strength = 0.98 * (1. - activity / 3.).max(0.);
-                    // Keep the original diffusion on smooth patches. In the
-                    // experiment, resume it above the undithered transition
-                    // band and raise the bit price as detail increases.
-                    let (diffuse, mask) = if textured {
-                        let texture = (activity - 4.).max(0.) / (activity + 12.);
-                        (strength + 0.78 * texture, 0.53 + 1.52 * texture)
-                    } else {
-                        (strength, 1.)
-                    };
-                    let x = std::array::from_fn(|j| p[j] + diffuse * err[col][j]);
-
-                    let old = canvas[i];
-                    let change = color::distance(p, prev[i]);
-                    // The steeper temporal penalty limits flicker when the
-                    // source barely moves but the diffused error changes.
-                    let mut penalty = rate
-                        * if textured {
-                            0.75 * mask + 5. / (1. + change * 10.)
-                        } else {
-                            0.75 + 2. / (1. + change * 4.)
-                        };
-                    if let Some(next) = future {
-                        if old != 255 {
-                            // A return to the displayed color would require paying
-                            // twice. A persistent movement can amortize this update.
-                            let shown = pal.cols[old as usize];
-                            let stay = color::distance(shown, next[i]);
-                            let follow = color::distance(p, next[i]);
-                            let scale = rate + 0.01;
-                            penalty *=
-                                1. + 0.70 * (scale / (scale + stay) - scale / (scale + follow));
-                        }
+                let row = y * w;
+                if track_static {
+                    let err_in = &saved_err[row..row + w];
+                    if row_valid[y] && row_static[y] && (err_synced || err.as_slice() == err_in) {
+                        indices[row..row + w].fill(255);
+                        err_synced = true;
+                        continue;
                     }
-                    // The nearest possible squared error is zero. If even that cannot
-                    // overcome the temporal penalty, the old index is the exact answer.
-                    let old_err = if old == 255 {
-                        f32::INFINITY
-                    } else {
-                        color::distance(x, pal.cols[old as usize])
-                    };
-                    let index = if old != 255
-                        && (prev[i] == p || old_err <= hold_bound(penalty, change))
-                    {
-                        old
-                    } else {
-                        let (idx, d) = if x == p {
-                            // Cache only unmodified queries. Full RGB tags distinguish
-                            // collisions and 255 is reserved, never an opaque result.
-                            let [r, g, b] = frame.as_chunks::<3>().0[i];
-                            let key = u32::from_le_bytes([r, g, b, 0]);
-                            let cell = &mut nearest[(key.wrapping_mul(2654435761) >> 16) as usize];
-                            if *cell >> 8 == key && *cell as u8 != 255 {
-                                let idx = *cell as u8;
-                                (idx, color::distance(p, pal.cols[idx as usize]))
-                            } else {
-                                let pair = lookup.nearest_bounded(x, old_err);
-                                *cell = (key << 8) | pair.0 as u32;
-                                pair
-                            }
-                        } else {
-                            lookup.nearest_bounded(x, old_err)
-                        };
-                        if old != 255 {
-                            // Holding has zero displayed motion. Repainting changes it
-                            // by the palette step. Compare both to source motion.
-                            let prior = pal.cols[old as usize];
-                            let ideal = std::array::from_fn(|k| prior[k] + p[k] - prev[i][k]);
-                            let extra = color::distance(ideal, pal.cols[idx as usize]) - change;
-                            penalty +=
-                                (0.24 * extra / (1. + change)).clamp(-0.5 * penalty, penalty);
+                    if err_synced {
+                        err.copy_from_slice(err_in);
+                        err_synced = false;
+                    }
+                }
+                let future_row = future.map(|f| &f[row..row + w]);
+                let all_held_same = if y % 2 == 1 {
+                    dither_row::<true>(
+                        textured,
+                        rate,
+                        scale,
+                        cols,
+                        &pixels[row..row + w],
+                        &act[row..row + w],
+                        &prev[row..row + w],
+                        future_row,
+                        &rgb_chunks[row..row + w],
+                        &canvas[row..row + w],
+                        &mut indices[row..row + w],
+                        &mut targets[row..row + w],
+                        &err,
+                        &mut below,
+                        &mut lookup,
+                        &mut nearest,
+                    )
+                } else {
+                    dither_row::<false>(
+                        textured,
+                        rate,
+                        scale,
+                        cols,
+                        &pixels[row..row + w],
+                        &act[row..row + w],
+                        &prev[row..row + w],
+                        future_row,
+                        &rgb_chunks[row..row + w],
+                        &canvas[row..row + w],
+                        &mut indices[row..row + w],
+                        &mut targets[row..row + w],
+                        &err,
+                        &mut below,
+                        &mut lookup,
+                        &mut nearest,
+                    )
+                };
+                if track_static {
+                    row_valid[y] = all_held_same;
+                    let next_saved = &mut saved_err[row + w..row + 2 * w];
+                    if below.as_slice() != next_saved {
+                        if y + 1 < h {
+                            row_valid[y + 1] = false;
                         }
-                        if old != 255
-                            && (old_err <= d + penalty
-                                || (change < 0.3
-                                    && color::distance(p, pal.cols[old as usize])
-                                        <= color::distance(p, pal.cols[idx as usize]) + penalty))
-                        {
-                            old
-                        } else {
-                            idx
-                        }
-                    };
-                    indices[i] = if index == old { 255 } else { index };
-                    targets[i] = rdo::Target {
-                        x,
-                        penalty,
-                        bit_weight: mask * (1. - 0.90 * strength),
-                    };
-                    if diffuse > 0. {
-                        for j in 0..3 {
-                            let e = (x[j] - pal.cols[index as usize][j]).clamp(-3., 3.) / 16.;
-                            if k + 1 < w {
-                                let forward = if reverse { col - 1 } else { col + 1 };
-                                err[forward][j] += 7. * e;
-                                below[forward][j] += e;
-                            }
-                            if k > 0 {
-                                let back = if reverse { col + 1 } else { col - 1 };
-                                below[back][j] += 3. * e;
-                            }
-                            below[col][j] += 5. * e;
-                        }
+                        next_saved.copy_from_slice(&below);
                     }
                 }
                 std::mem::swap(&mut err, &mut below);
             }
+            drop(frame);
+            drop(act);
+            drop(row_static);
             prev = pixels;
             out.frame(
                 &indices,
                 rdo::Model {
-                    colors: &pal.cols,
+                    colors: cols,
                     targets: &targets,
                     canvas: &mut canvas,
                     lambda: 0.11 * rate,
@@ -318,12 +827,17 @@ fn encode_shot(
         }
         // Only competing partitions use this sum, including repeated frames.
         if score {
-            for (&idx, &p) in canvas.iter().zip(&prev) {
-                error += color::distance(pal.cols[idx as usize], p) as f64;
+            for (&idx, &p) in canvas.iter().zip(prev.iter()) {
+                error += color::distance(cols[idx as usize], p) as f64;
+            }
+        }
+        if let Some(stop) = abort {
+            if stop(error, out.bytes.len()) {
+                return Ok(None);
             }
         }
     }
-    Ok(error)
+    Ok(Some(error))
 }
 // At zero rate with an exact palette, nearest-color error and hence
 // diffusion are zero. Repaint only pixels that changed on the canvas.

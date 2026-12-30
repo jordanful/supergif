@@ -98,29 +98,42 @@ impl Tree {
     // The bound must be an actual candidate distance. Start one ULP
     // above it so nearest-color ties retain the regular traversal order.
     pub fn nearest_bounded(&self, x: Lab, bound: f32) -> (u8, f32) {
-        fn visit(nodes: &[Node], x: Lab, best: &mut (u8, f32)) {
-            if nodes.is_empty() {
-                return;
-            }
-            let (left, rest) = nodes.split_at(nodes.len() / 2);
-            let (mid, right) = rest.split_first().unwrap();
-            let d = distance(mid.color, x);
-            if d < best.1 {
-                *best = (mid.index, d);
-            }
-            let delta = x[mid.axis as usize] - mid.color[mid.axis as usize];
-            let (near, far) = if delta < 0. {
-                (left, right)
+        let mut best = (0u8, bound.next_up());
+        let mut stack = [(0usize, 0usize, 0.0f32); 16];
+        let mut sp = 0usize;
+        let (mut lo, mut hi) = (0usize, self.0.len());
+        loop {
+            if lo < hi {
+                let mid = lo + ((hi - lo) >> 1);
+                let node = &self.0[mid];
+                let d = distance(node.color, x);
+                if d < best.1 {
+                    best = (node.index, d);
+                }
+                let delta = x[node.axis as usize] - node.color[node.axis as usize];
+                let (n_lo, n_hi, f_lo, f_hi) = if delta < 0. {
+                    (lo, mid, mid + 1, hi)
+                } else {
+                    (mid + 1, hi, lo, mid)
+                };
+                let d2 = delta * delta;
+                if f_lo < f_hi && d2 < best.1 {
+                    stack[sp] = (f_lo, f_hi, d2);
+                    sp += 1;
+                }
+                lo = n_lo;
+                hi = n_hi;
+            } else if sp > 0 {
+                sp -= 1;
+                let (f_lo, f_hi, d2) = stack[sp];
+                if d2 < best.1 {
+                    lo = f_lo;
+                    hi = f_hi;
+                }
             } else {
-                (right, left)
-            };
-            visit(near, x, best);
-            if delta * delta < best.1 {
-                visit(far, x, best);
+                break;
             }
         }
-        let mut best = (0, bound.next_up());
-        visit(&self.0, x, &mut best);
         best
     }
 }
@@ -404,7 +417,9 @@ impl Palette {
 
 // Cache a short, complete candidate list per occupied Oklab cube.
 // A tag of zero means empty. An occupied cell with count zero overflowed.
+// Four 16-byte cells form one 64-byte cache-line-aligned set.
 #[derive(Clone, Copy, Default)]
+#[repr(C, align(16))]
 struct Cell {
     tag: u32,
     count: u8,
@@ -415,6 +430,7 @@ pub struct Lookup<'a> {
     pal: &'a Palette,
     scale: f32,
     cells: Vec<Cell>,
+    evict: u8,
 }
 
 impl<'a> Lookup<'a> {
@@ -439,14 +455,16 @@ impl<'a> Lookup<'a> {
             pal,
             scale,
             cells: vec![Cell::default(); size],
+            evict: 0,
         }
     }
 
     #[inline(never)]
     fn populate(&self, key: [i32; 3], tag: u32) -> Cell {
-        let lo = key.map(|v| v as f32 / self.scale);
-        let hi = lo.map(|v| v + 1. / self.scale);
-        let center = lo.map(|v| v + 0.5 / self.scale);
+        let inv = 1. / self.scale;
+        let lo = key.map(|v| v as f32 * inv);
+        let hi = lo.map(|v| v + inv);
+        let center = lo.map(|v| v + 0.5 * inv);
         // The distance to the farthest corner from a single anchor color
         // bounds the nearest distance everywhere inside this cube.
         let anchor = self.pal.cols[self.pal.tree.nearest(center).0 as usize];
@@ -470,44 +488,79 @@ impl<'a> Lookup<'a> {
         cell
     }
 
+    #[inline]
+    fn scan_cell(&self, cell: &Cell, x: Lab) -> Option<(u8, f32)> {
+        let count = cell.count as usize;
+        if count == 0 {
+            return None;
+        }
+        let cols = &self.pal.cols;
+        let mut best_i = cell.choices[0];
+        let mut best_d = distance(x, cols[best_i as usize]);
+        if count == 1 {
+            return Some((best_i, best_d));
+        }
+        let mut tied = false;
+        for &index in &cell.choices[1..count] {
+            let d = distance(x, cols[index as usize]);
+            if d < best_d {
+                best_i = index;
+                best_d = d;
+                tied = false;
+            } else if d == best_d {
+                tied = true;
+            }
+        }
+        (!tied).then_some((best_i, best_d))
+    }
+
+    #[inline]
     pub fn nearest_bounded(&mut self, x: Lab, bound: f32) -> (u8, f32) {
         if self.cells.is_empty() {
             return self.pal.tree.nearest_bounded(x, bound);
         }
-        let key = x.map(|v| (v * self.scale).floor() as i32);
-        if key.iter().any(|&i| !(-512..512).contains(&i)) {
+        let s = self.scale;
+        let l = ((x[0] * s).floor() as i32 + 512) as u32;
+        let a = ((x[1] * s).floor() as i32 + 512) as u32;
+        let b = ((x[2] * s).floor() as i32 + 512) as u32;
+        if (l | a | b) >= 1024 {
             return self.pal.tree.nearest_bounded(x, bound);
         }
-        let [l, a, b] = key.map(|i| (i + 512) as u32);
         let tag = 1 + (l | (a << 10) | (b << 20));
-        let start = (tag.wrapping_mul(2654435761) >> 16) as usize;
-        // Bound the work per miss, including when the table fills up.
-        for slot in start..start + 8 {
-            let slot = slot & 65535;
-            if self.cells[slot].tag == 0 {
-                self.cells[slot] = self.populate(key, tag);
-            }
-            let cell = &self.cells[slot];
-            if cell.tag != tag {
-                continue;
-            }
-            let mut best = (0, f32::INFINITY);
-            let mut tied = true;
-            for &index in &cell.choices[..cell.count as usize] {
-                let d = distance(x, self.pal.cols[index as usize]);
-                if d < best.1 {
-                    best = (index, d);
-                    tied = false;
-                } else if d == best.1 {
-                    tied = true;
-                }
-            }
-            if !tied {
+        // Four-way set-associative lookup within one 64-byte cache line.
+        let base = ((tag.wrapping_mul(2654435761) >> 18) as usize) << 2;
+        let set = &self.cells[base..base + 4];
+        if set[0].tag == tag {
+            if let Some(best) = self.scan_cell(&set[0], x) {
                 return best;
             }
-            break;
+            return self.pal.tree.nearest_bounded(x, bound);
         }
-        // Resolve exact ties in the original tree traversal order.
+        let mut empty = if set[0].tag == 0 { Some(0) } else { None };
+        for (w, cell) in set.iter().enumerate().skip(1) {
+            if cell.tag == tag {
+                if let Some(best) = self.scan_cell(cell, x) {
+                    return best;
+                }
+                return self.pal.tree.nearest_bounded(x, bound);
+            }
+            if cell.tag == 0 && empty.is_none() {
+                empty = Some(w);
+            }
+        }
+        let slot = base
+            + empty.unwrap_or_else(|| {
+                let w = self.evict as usize & 3;
+                self.evict = self.evict.wrapping_add(1);
+                w
+            });
+        let key = [l as i32 - 512, a as i32 - 512, b as i32 - 512];
+        let cell = self.populate(key, tag);
+        self.cells[slot] = cell;
+        if let Some(best) = self.scan_cell(&cell, x) {
+            return best;
+        }
+        // Resolve exact ties and overflows in the original tree traversal order.
         self.pal.tree.nearest_bounded(x, bound)
     }
 }

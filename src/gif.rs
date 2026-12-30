@@ -1,7 +1,13 @@
-use crate::sweep::{edges, first, span, STEP};
+#[cfg(test)]
+#[allow(unused_imports)]
+use crate::sweep::edges;
+use crate::sweep::{edges_with, first, span, Scratch, STEP};
 use std::{
     collections::VecDeque,
-    sync::{mpsc, Arc, Mutex},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc, Arc, Mutex,
+    },
     thread,
 };
 
@@ -43,9 +49,12 @@ impl Bits {
 }
 
 struct Dictionary {
-    table: [u32; 8192],
+    // Packed (table_epoch: u32) << 32 | (key: u20) << 12 | (code: u12).
+    // Bumping table_epoch clears the hash table in O(1) without memset.
+    table: Box<[u64; 8192]>,
     transparent: [u16; 4096],
     pairs: Vec<u16>,
+    table_epoch: u32,
     epoch: u16,
     next: u16,
     prefix: u16,
@@ -53,9 +62,10 @@ struct Dictionary {
 impl Dictionary {
     fn new(x: u8) -> Self {
         Self {
-            table: [0; 8192],
+            table: Box::new([0; 8192]),
             transparent: [0; 4096],
             pairs: vec![0; 65536],
+            table_epoch: 1,
             epoch: 4096,
             next: 258,
             prefix: x as u16,
@@ -68,7 +78,11 @@ impl Dictionary {
             self.transparent.fill(0);
             self.epoch = 4096;
         }
-        self.table.fill(0);
+        self.table_epoch = self.table_epoch.wrapping_add(1);
+        if self.table_epoch == 0 {
+            self.table.fill(0);
+            self.table_epoch = 1;
+        }
 
         self.next = 258;
         self.prefix = x as u16;
@@ -90,8 +104,8 @@ impl Dictionary {
             + self.after_emit() as usize
     }
     // Return false when adding this symbol requires emitting the old prefix.
-    #[inline]
-    fn extend(&mut self, x: u8, limit: u16) -> bool {
+    #[inline(always)]
+    fn extend_sized<const SHIFT: u32, const MASK: usize>(&mut self, x: u8, limit: u16) -> bool {
         let key = (self.prefix as u32) << 8 | x as u32;
         // A literal pair uses 16 key bits. The high four bits of a slot
         // mark its generation. Clear the whole array only on wraparound.
@@ -114,16 +128,22 @@ impl Dictionary {
                 *link = self.epoch | self.next;
             }
         } else {
-            let mut i = (key.wrapping_mul(2654435761) >> 19) as usize;
-            while self.table[i] != 0 && self.table[i] >> 12 != key {
-                i = (i + 1) & 8191;
-            }
-            if self.table[i] != 0 {
-                self.prefix = (self.table[i] & 4095) as u16;
-                return true;
-            }
-            if self.next < limit {
-                self.table[i] = (key << 12) | self.next as u32;
+            let te = self.table_epoch as u64;
+            let expected = (te << 20) | key as u64;
+            let mut i = (key.wrapping_mul(2654435761) >> SHIFT) as usize;
+            loop {
+                let slot = self.table[i];
+                if slot >> 32 != te {
+                    if self.next < limit {
+                        self.table[i] = (expected << 12) | self.next as u64;
+                    }
+                    break;
+                }
+                if slot >> 12 == expected {
+                    self.prefix = (slot & 4095) as u16;
+                    return true;
+                }
+                i = (i + 1) & MASK;
             }
         }
 
@@ -132,6 +152,10 @@ impl Dictionary {
         }
         self.prefix = x as u16;
         false
+    }
+    #[inline]
+    fn extend(&mut self, x: u8, limit: u16) -> bool {
+        self.extend_sized::<19, 8191>(x, limit)
     }
 }
 
@@ -180,9 +204,19 @@ fn lzw(pixels: &[u8], limit: u16) -> Vec<u8> {
 #[cfg(test)]
 #[allow(dead_code)]
 fn adaptive(variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
-    adaptive_with(&mut Dictionary::new(0), variants, bound)
+    adaptive_with(
+        &mut Dictionary::new(0),
+        &mut Scratch::new(),
+        variants,
+        bound,
+    )
 }
-fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Option<Vec<u8>> {
+fn adaptive_with(
+    dict: &mut Dictionary,
+    sweep: &mut Scratch,
+    variants: &[&[u8]],
+    bound: usize,
+) -> Option<Vec<u8>> {
     let len = variants[0].len();
     let n = len.div_ceil(STEP);
     let mut cost = vec![usize::MAX; n + 1];
@@ -190,7 +224,7 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
     cost[0] = 9;
     // Row i holds the cheapest edges from boundary i. Later rows never relax an
     // earlier node, so its cost is final here.
-    let edges = edges(variants);
+    let edges = edges_with(sweep, variants);
     for i in 0..n {
         let row = &edges[first(i)..first(i + 1)];
         for (k, &(bits, mask)) in row.iter().enumerate() {
@@ -234,20 +268,105 @@ fn adaptive_with(dict: &mut Dictionary, variants: &[&[u8]], bound: usize) -> Opt
 
 // No bit buffer is needed for rejected trials. The table size
 // determines the number of phrases at each width since the last reset.
-fn fixed_bytes(dict: &mut Dictionary, pixels: &[u8], limit: u16, bound: usize) -> usize {
+fn fixed_bytes_sized<const SHIFT: u32, const MASK: usize>(
+    dict: &mut Dictionary,
+    pixels: &[u8],
+    limit: u16,
+    bound: usize,
+) -> (usize, u16) {
+    let mut used = 9;
+    let mut max_next = 258u16;
+    dict.reset(pixels[0]);
+    for &x in &pixels[1..] {
+        let full = dict.next == limit;
+        if !dict.extend_sized::<SHIFT, MASK>(x, limit) {
+            if full {
+                max_next = limit;
+                used += dict.segment_bits();
+                if used.div_ceil(8) >= bound {
+                    return (bound, max_next);
+                }
+                dict.reset(x);
+            } else if dict.next & 255 == 0 && (used + dict.segment_bits()).div_ceil(8) >= bound {
+                return (bound, max_next.max(dict.next));
+            }
+        }
+    }
+    max_next = max_next.max(dict.next);
+    ((used + dict.segment_bits()).div_ceil(8), max_next)
+}
+
+fn fixed_bytes_shared<const SHIFT: u32, const MASK: usize>(
+    dict: &mut Dictionary,
+    pixels: &[u8],
+    limit: u16,
+    shared: &AtomicUsize,
+) -> usize {
     let mut used = 9;
     dict.reset(pixels[0]);
     for &x in &pixels[1..] {
         let full = dict.next == limit;
-        if !dict.extend(x, limit) && full {
-            used += dict.segment_bits();
-            if used.div_ceil(8) >= bound {
-                return bound;
+        if !dict.extend_sized::<SHIFT, MASK>(x, limit) {
+            if full {
+                used += dict.segment_bits();
+                let b = shared.load(Ordering::Relaxed);
+                if used.div_ceil(8) >= b {
+                    return b;
+                }
+                dict.reset(x);
+            } else if dict.next & 255 == 0 {
+                let b = shared.load(Ordering::Relaxed);
+                if (used + dict.segment_bits()).div_ceil(8) >= b {
+                    return b;
+                }
             }
-            dict.reset(x);
         }
     }
-    (used + dict.segment_bits()).div_ceil(8)
+    let bytes = (used + dict.segment_bits()).div_ceil(8);
+    // Publish bytes + 1 so an equal-size larger limit still completes for exact tie order.
+    shared.fetch_min(bytes.saturating_add(1), Ordering::Relaxed);
+    bytes
+}
+
+fn price_limit_shared(
+    dict: &mut Dictionary,
+    pixels: &[u8],
+    limit: u16,
+    shared: &AtomicUsize,
+) -> usize {
+    match limit {
+        511 => fixed_bytes_shared::<23, 511>(dict, pixels, 511, shared),
+        1023 => fixed_bytes_shared::<21, 2047>(dict, pixels, 1023, shared),
+        2047 => fixed_bytes_shared::<20, 4095>(dict, pixels, 2047, shared),
+        _ => fixed_bytes_shared::<19, 8191>(dict, pixels, 4096, shared),
+    }
+}
+
+fn best_plan_from(results: [(u16, usize); 4], mask: usize, bound: usize) -> Plan {
+    let mut best = Plan {
+        bytes: bound,
+        limit: 4096,
+        mask,
+    };
+    for limit in [4096u16, 2047, 1023, 511] {
+        let bytes = results.iter().find(|&&(l, _)| l == limit).unwrap().1;
+        if bytes < best.bytes {
+            best.bytes = bytes;
+            best.limit = limit;
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+#[allow(dead_code)]
+fn fixed_bytes(dict: &mut Dictionary, pixels: &[u8], limit: u16, bound: usize) -> usize {
+    match limit {
+        511 => fixed_bytes_sized::<23, 511>(dict, pixels, limit, bound).0,
+        1023 => fixed_bytes_sized::<21, 2047>(dict, pixels, limit, bound).0,
+        2047 => fixed_bytes_sized::<20, 4095>(dict, pixels, limit, bound).0,
+        _ => fixed_bytes_sized::<19, 8191>(dict, pixels, limit, bound).0,
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -263,17 +382,42 @@ impl Plan {
             limit: 4096,
             mask,
         };
-        for limit in [4096, 2047, 1023, 511] {
-            let bytes = fixed_bytes(dict, pixels, limit, best.bytes);
-            if bytes < best.bytes {
-                best.bytes = bytes;
-                best.limit = limit;
+        let (b4096, max_next) = fixed_bytes_sized::<19, 8191>(dict, pixels, 4096, best.bytes);
+        if b4096 < best.bytes {
+            best.bytes = b4096;
+            best.limit = 4096;
+        }
+        // A smaller reset limit can only differ if 4096 actually reached it.
+        if max_next >= 2047 {
+            let b = fixed_bytes_sized::<20, 4095>(dict, pixels, 2047, best.bytes).0;
+            if b < best.bytes {
+                best.bytes = b;
+                best.limit = 2047;
+            }
+        }
+        if max_next >= 1023 {
+            let b = fixed_bytes_sized::<21, 2047>(dict, pixels, 1023, best.bytes).0;
+            if b < best.bytes {
+                best.bytes = b;
+                best.limit = 1023;
+            }
+        }
+        if max_next >= 511 {
+            let b = fixed_bytes_sized::<23, 511>(dict, pixels, 511, best.bytes).0;
+            if b < best.bytes {
+                best.bytes = b;
+                best.limit = 511;
             }
         }
         best
     }
-    fn materialize(self, dict: &mut Dictionary, variants: &[&[u8]]) -> Vec<u8> {
-        adaptive_with(dict, variants, self.bytes).unwrap_or_else(|| {
+    fn materialize(
+        self,
+        dict: &mut Dictionary,
+        sweep: &mut Scratch,
+        variants: &[&[u8]],
+    ) -> Vec<u8> {
+        adaptive_with(dict, sweep, variants, self.bytes).unwrap_or_else(|| {
             let mut bits = Bits::start();
             write_segment(&mut bits, dict, variants[self.mask], self.limit, 257, false);
             let data = bits.finish();
@@ -333,7 +477,7 @@ struct Job {
     result: mpsc::Sender<Vec<u8>>,
 }
 impl Job {
-    fn compress(self, dict: &mut Dictionary) {
+    fn compress(self, dict: &mut Dictionary, sweep: &mut Scratch) {
         let Self {
             rect,
             opaque,
@@ -382,9 +526,9 @@ impl Job {
                 }
                 variants.push(alt.as_slice());
             }
-            plan.materialize(dict, &variants)
+            plan.materialize(dict, sweep, &variants)
         } else {
-            plan.materialize(dict, &[&rect])
+            plan.materialize(dict, sweep, &[&rect])
         };
         // The encoder may have been dropped on a different worker's panic.
         let _ = result.send(data);
@@ -503,10 +647,132 @@ fn compact(data: &[u8], local: &[u8], global: u8) -> Option<(u8, Vec<u8>, Vec<u8
     Some((bits, table, result))
 }
 
-pub struct Gif {
-    depth: u8,
+struct PriceWork {
+    pixels: Arc<Vec<u8>>,
+    limit: u16,
+    shared: Arc<AtomicUsize>,
+    reply: mpsc::Sender<(u16, usize)>,
+}
+
+// Dedicated low-latency pool for pricing the four fixed LZW limits concurrently,
+// avoiding head-of-line blocking behind longer adaptive sweep jobs.
+pub struct PricePool {
+    tx: mpsc::Sender<PriceWork>,
+    workers: Vec<thread::JoinHandle<()>>,
+}
+impl PricePool {
+    pub fn new(count: usize) -> Self {
+        let (tx, rx) = mpsc::channel::<PriceWork>();
+        let queue = Arc::new(Mutex::new(rx));
+        let workers = (0..count)
+            .map(|_| {
+                let queue = Arc::clone(&queue);
+                thread::spawn(move || {
+                    let mut dict = Dictionary::new(0);
+                    loop {
+                        let work = queue.lock().unwrap().recv();
+                        let Ok(work) = work else {
+                            break;
+                        };
+                        let PriceWork {
+                            pixels,
+                            limit,
+                            shared,
+                            reply,
+                        } = work;
+                        let bytes = price_limit_shared(&mut dict, &pixels, limit, &shared);
+                        drop(pixels);
+                        let _ = reply.send((limit, bytes));
+                    }
+                })
+            })
+            .collect();
+        Self { tx, workers }
+    }
+    pub fn finish(self) {
+        drop(self.tx);
+        for w in self.workers {
+            w.join().unwrap();
+        }
+    }
+}
+
+pub struct Pool {
     jobs: mpsc::SyncSender<Job>,
     workers: Vec<thread::JoinHandle<()>>,
+}
+impl Pool {
+    pub fn new(count: usize) -> Self {
+        let (jobs, rx) = mpsc::sync_channel::<Job>(count.max(1));
+        let queue = Arc::new(Mutex::new(rx));
+        let workers = (0..count)
+            .map(|_| {
+                let queue = Arc::clone(&queue);
+                thread::spawn(move || {
+                    let mut scratch = Dictionary::new(0);
+                    let mut sweep = Scratch::new();
+                    loop {
+                        let job = queue.lock().unwrap().recv();
+                        let Ok(job) = job else {
+                            break;
+                        };
+                        job.compress(&mut scratch, &mut sweep);
+                    }
+                })
+            })
+            .collect();
+        Self { jobs, workers }
+    }
+    pub fn fragment(
+        &self,
+        w: usize,
+        depth: u8,
+        max_pending: usize,
+        pricer: Option<&PricePool>,
+    ) -> Gif {
+        Gif {
+            depth,
+            jobs: Some(self.jobs.clone()),
+            owned_pool: None,
+            owned_pricer: None,
+            pricer_tx: pricer.map(|p| p.tx.clone()),
+            max_pending: max_pending.max(2),
+            pending: VecDeque::new(),
+            dict: Box::new(Dictionary::new(0)),
+            bytes: Vec::new(),
+            width: w,
+            local: Vec::new(),
+        }
+    }
+    pub fn finish(self) {
+        drop(self.jobs);
+        for worker in self.workers {
+            worker.join().unwrap();
+        }
+    }
+}
+
+pub fn header(w: usize, h: usize, pal: &[[u8; 3]]) -> (u8, Vec<u8>) {
+    let d = depth(pal.len());
+    let mut bytes = b"GIF89a".to_vec();
+    bytes.extend_from_slice(&(w as u16).to_le_bytes());
+    bytes.extend_from_slice(&(h as u16).to_le_bytes());
+    bytes.extend([0xf0 | (d - 1), 0, 0]);
+    for &c in pal {
+        bytes.extend(c);
+    }
+    bytes.resize(13 + (3 << d), 0);
+    bytes.extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
+    (d, bytes)
+}
+
+pub struct Gif {
+    depth: u8,
+    jobs: Option<mpsc::SyncSender<Job>>,
+    owned_pool: Option<Pool>,
+    owned_pricer: Option<PricePool>,
+    pricer_tx: Option<mpsc::Sender<PriceWork>>,
+    max_pending: usize,
     pending: VecDeque<Pending>,
     dict: Box<Dictionary>,
     pub bytes: Vec<u8>,
@@ -518,47 +784,52 @@ impl Gif {
         self.bytes.extend_from_slice(&(n as u16).to_le_bytes());
     }
     pub fn new(w: usize, h: usize, pal: &[[u8; 3]], count: usize) -> Self {
-        let (jobs, rx) = mpsc::sync_channel::<Job>(count);
-        let queue = Arc::new(Mutex::new(rx));
-        let workers = (0..count)
-            .map(|_| {
-                let queue = Arc::clone(&queue);
-                thread::spawn(move || {
-                    let mut scratch = Dictionary::new(0);
-                    loop {
-                        let job = queue.lock().unwrap().recv();
-                        let Ok(job) = job else {
-                            break;
-                        };
-                        job.compress(&mut scratch);
-                    }
-                })
-            })
-            .collect();
-        let depth = depth(pal.len());
-        let mut gif = Self {
+        let pool = Pool::new(count);
+        let jobs = pool.jobs.clone();
+        let owned_pricer =
+            (w * h >= 16384 && count >= 3).then(|| PricePool::new((count / 2).clamp(2, 4)));
+        let pricer_tx = owned_pricer.as_ref().map(|p| p.tx.clone());
+        let (depth, bytes) = header(w, h, pal);
+        let max_pending = if w * h > 500_000 {
+            count.max(2)
+        } else {
+            count.min(8) * 2
+        };
+        Self {
             depth,
-            jobs,
-            workers,
+            jobs: Some(jobs),
+            owned_pool: Some(pool),
+            owned_pricer,
+            pricer_tx,
+            max_pending,
             pending: VecDeque::new(),
             dict: Box::new(Dictionary::new(0)),
-            bytes: b"GIF89a".to_vec(),
+            bytes,
             width: w,
             local: Vec::new(),
-        };
-        gif.word(w);
-        gif.word(h);
-        gif.bytes.extend([0xf0 | (depth - 1), 0, 0]);
-        for &c in pal {
-            gif.bytes.extend(c);
         }
-        gif.bytes.resize(13 + (3 << depth), 0);
-        gif.bytes
-            .extend_from_slice(b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0");
-        gif
     }
-    pub fn use_global(&mut self) {
-        self.local.clear();
+    // Quantization-and-RDO-only mode for measuring exact partition error without LZW compression.
+    pub fn probe(w: usize, pricer: Option<&PricePool>) -> Self {
+        Self {
+            depth: 8,
+            jobs: None,
+            owned_pool: None,
+            owned_pricer: None,
+            pricer_tx: pricer.map(|p| p.tx.clone()),
+            max_pending: 0,
+            pending: VecDeque::new(),
+            dict: Box::new(Dictionary::new(0)),
+            bytes: Vec::new(),
+            width: w,
+            local: Vec::new(),
+        }
+    }
+    pub fn finish_fragment(mut self) -> Vec<u8> {
+        self.flush();
+        drop(self.pricer_tx.take());
+        drop(self.jobs.take());
+        self.bytes
     }
     pub fn set_local(&mut self, pal: &[[u8; 3]]) {
         self.local.clear();
@@ -593,6 +864,9 @@ impl Gif {
         self.bytes.push(0);
     }
     pub fn hold(&mut self, delay: usize) {
+        if self.jobs.is_none() {
+            return;
+        }
         self.flush();
         // Leave the whole canvas alone. The transparent index uses the GCT
         // even when adjacent frames use a local palette.
@@ -617,66 +891,133 @@ impl Gif {
             return self.hold(delay);
         };
         let mut rect = area.copy(data, w);
-        let dict = &mut self.dict;
-        let mut plan = Plan::price(dict, &rect, 0, usize::MAX);
+        let mut plan;
         if model.lambda > 0. {
             let mut candidate = rect.clone();
-            let distortion = model.refine(&mut candidate, area.positions(w));
-            // Refinement may turn the outermost updates into transparent holds.
-            // Compare the new rectangle with the original using its own dimensions.
-            let inner = Rect::bounds(&candidate, area.width);
-            let frame_cost = |n: usize| n + n.div_ceil(255);
-            if inner.is_none() {
-                let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
-                if distortion < model.lambda * 8. * saving as f32 {
-                    return self.hold(delay);
+            let distortion;
+            if let Some(ptx) = self.pricer_tx.as_ref().filter(|_| rect.len() >= 16384) {
+                // Price all four limits concurrently on the price pool while
+                // the producer runs RDO refinement.
+                let rect_arc = Arc::new(rect);
+                let shared = Arc::new(AtomicUsize::new(usize::MAX));
+                let (rtx, rrx) = mpsc::channel();
+                for limit in [4096u16, 2047, 1023, 511] {
+                    ptx.send(PriceWork {
+                        pixels: Arc::clone(&rect_arc),
+                        limit,
+                        shared: Arc::clone(&shared),
+                        reply: rtx.clone(),
+                    })
+                    .unwrap();
                 }
-            } else if let Some(crop) = inner {
-                if crop.width != area.width || crop.height != area.height {
-                    candidate = crop.copy(&candidate, area.width);
+                drop(rtx);
+                distortion = model.refine(&mut candidate, area.positions(w));
+                let mut res = [(0u16, 0usize); 4];
+                for slot in &mut res {
+                    *slot = rrx.recv().unwrap();
                 }
-                let refined = Plan::price(dict, &candidate, 0, usize::MAX);
-                if distortion
-                    + model.lambda
-                        * 8.
-                        * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
-                    < 0.
-                {
-                    area = Rect {
-                        x: area.x + crop.x,
-                        y: area.y + crop.y,
-                        ..crop
+                plan = best_plan_from(res, 0, usize::MAX);
+                rect = Arc::try_unwrap(rect_arc).unwrap();
+            } else {
+                plan = Plan::price(&mut self.dict, &rect, 0, usize::MAX);
+                distortion = model.refine(&mut candidate, area.positions(w));
+            }
+            if candidate != rect {
+                // Refinement may turn the outermost updates into transparent holds.
+                // Compare the new rectangle with the original using its own dimensions.
+                let inner = Rect::bounds(&candidate, area.width);
+                let frame_cost = |n: usize| n + n.div_ceil(255);
+                if inner.is_none() {
+                    let saving = frame_cost(plan.bytes) + self.local.len() - frame_cost(4);
+                    if distortion < model.lambda * 8. * saving as f32 {
+                        return self.hold(delay);
+                    }
+                } else if let Some(crop) = inner {
+                    if crop.width != area.width || crop.height != area.height {
+                        candidate = crop.copy(&candidate, area.width);
+                    }
+                    // When distortion >= 0, refined.bytes must beat plan.bytes
+                    // enough to pay for it; prune hopeless limits early.
+                    let bound = if distortion >= 0. {
+                        let drop = (distortion / (model.lambda * 8.)).floor() as usize;
+                        plan.bytes
+                            .saturating_sub(drop.saturating_sub(2) * 255 / 256)
+                    } else {
+                        usize::MAX
                     };
-                    plan = refined;
-                    rect = candidate;
+                    let refined = if let Some(ptx) =
+                        self.pricer_tx.as_ref().filter(|_| candidate.len() >= 16384)
+                    {
+                        let cand_arc = Arc::new(candidate);
+                        let shared = Arc::new(AtomicUsize::new(bound));
+                        let (rtx, rrx) = mpsc::channel();
+                        for limit in [2047u16, 1023, 511] {
+                            ptx.send(PriceWork {
+                                pixels: Arc::clone(&cand_arc),
+                                limit,
+                                shared: Arc::clone(&shared),
+                                reply: rtx.clone(),
+                            })
+                            .unwrap();
+                        }
+                        drop(rtx);
+                        let b4096 = price_limit_shared(&mut self.dict, &cand_arc, 4096, &shared);
+                        let mut res = [(4096u16, b4096), (0, 0), (0, 0), (0, 0)];
+                        for slot in &mut res[1..] {
+                            *slot = rrx.recv().unwrap();
+                        }
+                        candidate = Arc::try_unwrap(cand_arc).unwrap();
+                        best_plan_from(res, 0, bound)
+                    } else {
+                        Plan::price(&mut self.dict, &candidate, 0, bound)
+                    };
+                    if refined.bytes < bound
+                        && distortion
+                            + model.lambda
+                                * 8.
+                                * (frame_cost(refined.bytes) as f32 - frame_cost(plan.bytes) as f32)
+                            < 0.
+                    {
+                        area = Rect {
+                            x: area.x + crop.x,
+                            y: area.y + crop.y,
+                            ..crop
+                        };
+                        plan = refined;
+                        rect = candidate;
+                    }
                 }
             }
+        } else {
+            plan = Plan::price(&mut self.dict, &rect, 0, usize::MAX);
         }
         for (&idx, i) in rect.iter().zip(area.positions(w)) {
             if idx != 255 {
                 model.canvas[i] = idx;
             }
         }
+        let Some(jobs) = &self.jobs else {
+            return;
+        };
         // No references into the live canvas may escape to the workers.
         let opaque = rect
             .contains(&255)
             .then(|| area.positions(w).map(|i| model.canvas[i]).collect());
         let (tx, rx) = mpsc::channel();
-        self.jobs
-            .send(Job {
-                rect,
-                opaque,
-                plan,
-                result: tx,
-            })
-            .unwrap();
+        jobs.send(Job {
+            rect,
+            opaque,
+            plan,
+            result: tx,
+        })
+        .unwrap();
         self.pending.push_back(Pending {
             area,
             local: self.local.clone(),
             delay,
             result: rx,
         });
-        if self.pending.len() >= self.workers.len() * 2 {
+        if self.pending.len() >= self.max_pending {
             self.emit_next();
         }
     }
@@ -692,9 +1033,13 @@ impl Gif {
     }
     pub fn finish(mut self) -> Vec<u8> {
         self.flush();
-        drop(self.jobs);
-        for worker in self.workers {
-            worker.join().unwrap();
+        drop(self.pricer_tx.take());
+        if let Some(pricer) = self.owned_pricer.take() {
+            pricer.finish();
+        }
+        drop(self.jobs.take());
+        if let Some(pool) = self.owned_pool.take() {
+            pool.finish();
         }
         self.bytes.push(0x3b);
         self.bytes
